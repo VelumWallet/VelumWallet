@@ -1,0 +1,77 @@
+# Machine-local operational notes (must never be committed)
+OPS-SECURITY.local.md
+
+# Machine-local Cargo proxy / toolchain overrides
+.cargo/config.toml
+
+# Rust
+/target
+**/*.rs.bk
+*.pdb
+
+# Tauri / Windows packaging
+**/src-tauri/target
+**/WixTools
+*.msi
+*.msix
+*.nupkg
+*.wixpdb
+*.wixobj
+*.cab
+*.exe
+*.nsis
+
+# Node / frontend tooling (Tauri webview UI)
+node_modules/
+dist/
+dist-ssr/
+.output/
+.cache/
+.npm/
+.yarn/
+.pnpm-store/
+.turbo/
+
+# Editor / OS junk
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Wallet files and runtime data (never commit)
+*.wallet
+*.wallet.json
+*.wallet.bin
+wallets/
+data/
+runtime/
+
+# Staged Windows OOB installer payload (binaries only; keep README)
+apps/windows-gui/src-tauri/bundled-runtime/**
+!apps/windows-gui/src-tauri/bundled-runtime/README.md
+*.seed
+*.mnemonic
+
+# Logs
+*.log
+
+# Atomic-write temp files
+*.wallet.tmp
+
+# Generated Tauri schemas & Python bytecode
+apps/windows-gui/src-tauri/gen/
+scripts/__pycache__/
+__pycache__/
+*.pyc

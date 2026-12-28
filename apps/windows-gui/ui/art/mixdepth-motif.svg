@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 48" fill="none" role="img" aria-hidden="true">
+  <!-- Five soft nested pockets — mixdepth motif -->
+  <rect x="4" y="8" width="112" height="32" rx="10" stroke="#C9956C" stroke-width="1.2" opacity="0.22"/>
+  <rect x="16" y="12" width="88" height="24" rx="8" stroke="#C9956C" stroke-width="1.2" opacity="0.35"/>
+  <rect x="28" y="15.5" width="64" height="17" rx="6" stroke="#DCB08A" stroke-width="1.15" opacity="0.5"/>
+  <rect x="40" y="18.5" width="40" height="11" rx="4.5" stroke="#C9956C" stroke-width="1.05" opacity="0.7"/>
+  <circle cx="60" cy="24" r="2.2" fill="#C9956C"/>
+</svg>

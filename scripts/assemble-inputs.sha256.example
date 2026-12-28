@@ -1,0 +1,58 @@
+# Template for scripts/assemble-inputs.sha256 -- the repo-pinned trust
+# anchor for scripts/assemble-jmwalletd-runtime.ps1.
+#
+# How to create the real file:
+#   1. Obtain every input below through the approved VPN/proxy route.
+#   2. Verify each file against its UPSTREAM publisher first (signed
+#      checksum files / signatures where the publisher provides them).
+#      A hash computed from an unverified download pins the download,
+#      not the publisher -- it proves nothing.
+#   3. Only then record "<sha256>  <path-relative-to-stage-root>" lines
+#      here, one per input file, and review the file into the repo.
+#      Never generate it from the transferred stage payload itself, and
+#      never copy hashes from this template (placeholders are rejected).
+#   4. The stage tree's SHA256SUMS must contain exactly the same entries.
+#   5. Record the finished file's own SHA-256 in the release checklist
+#      and pass it as -ExpectedPinnedInputsSha256 when assembling.
+#
+# Required entries (paths relative to the stage root, forward slashes).
+# The assemble aborts on any input file NOT listed and any listed file
+# that is missing, so list EVERY file under python/, wheels/, source/,
+# secp256k1/, tools/, licenses/, and every scripts/*.py shim:
+#
+#   python/python-3.11.9-embed-amd64.zip
+#   python/get-pip.py
+#   wheels/requirements-runtime.txt
+#   wheels/requirements-tooling.txt
+#   wheels/<every .whl, one line each>
+#   source/joinmarket-ng-3dc893bc5a9bb30ae63ffd42c40d7c3456313183.zip
+#     (exact name; on the 0.45.0 re-pin this becomes the plugged
+#      $Jm045SourceZip -- see docs/REPIN_0.45.0.md)
+#   secp256k1/secp256k1-6e2c8bc4ecdc6e71dbe7a368f360d8d453ce435d.zip
+#     (exact name, matching $SecpSourceZip in the assemble script)
+#   tools/cmake-4.5.1-windows-x86_64.zip
+#   licenses/<every license file>
+#   scripts/jm-init-commitment-history.py
+#   scripts/jmwalletd-windows-fcntl.py
+#   scripts/jmwalletd-windows-sitecustomize.py
+#   scripts/patch-jmwalletd-wallet-ops.py
+#   scripts/patch-orderbook-watcher-windows.py
+#   scripts/rewrite-python-launcher-shebang.py
+#   scripts/test_jmwalletd_windows_fcntl.py
+#   scripts/test_patch_orderbook_watcher_windows.py
+#   scripts/test_rewrite_python_launcher_shebang.py
+#   scripts/test_script_hardening.py
+#   scripts/test_supply_static.py
+#   scripts/test_supply_chain_hardening.py
+# (Every scripts/*.py in the stage tree must be listed; the committed
+# scripts/assemble-inputs.sha256 already has this structure with
+# PLACEHOLDER slots that fail closed until plugged.)
+#
+# The two requirements files must themselves carry exact == pins with
+# --hash=sha256: for every package (pip installs with --require-hashes):
+#   requirements-runtime.txt: python-bitcointx==2.2.0, win32-setctime,
+#     importlib-metadata, zipp, lazy-importer, plus every transitive
+#     dependency of the JoinMarket runtime.
+#   requirements-tooling.txt: pip, setuptools, wheel, setuptools-scm.
+# Generate them with hashes from verified wheels only, e.g.
+# pip-compile --generate-hashes, then review the diff like code.

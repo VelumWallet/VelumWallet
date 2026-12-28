@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-mode="easy" data-style="copper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Velum Wallet</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="theme-bootstrap.js"></script>
+</head>
+<body class="first-run theme-dark mode-easy style-copper" data-theme="dark" data-mode="easy" data-style="copper">
+  <header class="app-header only-setup-chrome">
+    <div class="brand">
+      <div class="setup-hero-art" aria-hidden="true">
+        <svg class="brand-mark-svg app-tile-mark" width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="64" height="64" rx="14" fill="#1B1410"/>
+          <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#3B2B22" stroke-width="1.5"/>
+          <path d="M32 17 L47 43 L17 43 Z" fill="none" stroke="#E8B07D" stroke-width="4" stroke-linejoin="round"/>
+          <circle cx="32" cy="17" r="6" fill="#C87D4B"/>
+          <circle cx="17" cy="43" r="6" fill="#C87D4B"/>
+          <circle cx="47" cy="43" r="6" fill="#C87D4B"/>
+        </svg>
+      </div>
+      <h1>Velum Wallet</h1>
+      <p class="tagline">A private Bitcoin wallet. Connections go through Tor by default.</p>
+    </div>
+    <ul class="brand-points" aria-label="How this wallet protects you">
+      <li>
+        <span class="brand-point-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none"><circle cx="7.6" cy="10" r="3.4" stroke="currentColor" stroke-width="1.5"/><path d="M11 10 H17.2 M15 10 V12.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+        <span class="brand-point-copy"><strong>Keys stay on this device</strong><span>Your recovery phrase is shown once and never uploaded.</span></span>
+      </li>
+      <li>
+        <span class="brand-point-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="6.8" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="3.2" stroke="currentColor" stroke-width="1.4"/><path d="M3.2 10 H16.8" stroke="currentColor" stroke-width="1.2" opacity="0.7"/></svg></span>
+        <span class="brand-point-copy"><strong>Tor by default</strong><span>Network connections are routed through Tor.</span></span>
+      </li>
+      <li>
+        <span class="brand-point-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="6.6" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="3.3" stroke="currentColor" stroke-width="1.35"/><circle cx="10" cy="10" r="1.1" fill="currentColor"/></svg></span>
+        <span class="brand-point-copy"><strong>CoinJoin mixing</strong><span>Mix combines your payment with others through JoinMarket.</span></span>
+      </li>
+    </ul>
+    <div class="header-meta">
+      <span id="network-badge" class="network-badge hidden"></span>
+    </div>
+  </header>
+
+  <main>
+    <section id="setup" class="card setup-card">
+      <div class="only-chooser">
+        <h2 id="chooser-headline">Choose a wallet</h2>
+        <p class="hint">Pick a wallet on this device, or create / import another. Nothing leaves this device.</p>
+        <div id="wallet-list" class="wallet-list" role="list"></div>
+        <div class="row chooser-actions">
+          <button type="button" id="btn-chooser-create">Create new wallet</button>
+          <button type="button" id="btn-chooser-import" class="secondary">Import / recover</button>
+        </div>
+        <p class="hint quit-row"><button type="button" id="btn-quit-chooser" class="secondary linkish quit-btn">Quit Velum</button></p>
+      </div>
+
+      <div class="only-first-run">
+        <h2>Set up your wallet</h2>
+        <ol class="setup-steps" aria-label="Setup steps"><li><strong>1</strong> Network</li><li><strong>2</strong> Password</li><li><strong>3</strong> Recovery phrase</li></ol>
+        <p class="hint">Choose create or recover. Nothing leaves this device, and connections use Tor by default.</p>
+        <div class="tabs" role="tablist">
+          <button type="button" id="tab-create" class="tab active" role="tab" aria-selected="true">Create a new wallet</button>
+          <button type="button" id="tab-recover" class="tab" role="tab" aria-selected="false">Recover from a phrase</button>
+        </div>
+      </div>
+
+      <div class="only-locked">
+        <h2 id="unlock-headline">Unlock your wallet</h2>
+        <p id="unlock-network-hint" class="hint">Enter the password for the wallet stored on this device.</p>
+        <button type="button" id="btn-back-chooser" class="secondary linkish">← All wallets</button>
+      </div>
+
+      <div id="panel-unlock" class="only-locked">
+        <label>Password
+          <input id="unlock-password" type="password" autocomplete="off" spellcheck="false" />
+        </label>
+        <div class="row">
+          <button type="button" id="btn-unlock">Unlock</button>
+        </div>
+        <p class="hint quit-row"><button type="button" id="btn-quit-unlock" class="secondary linkish quit-btn">Quit Velum</button></p>
+        <details class="advanced">
+          <summary>Recover or replace this wallet</summary>
+          <p class="hint">Only use this if you cannot unlock the wallet already on this device. Recovering can replace the existing file.</p>
+          <button type="button" id="btn-show-recover-locked" class="secondary">Open recover form</button>
+        </details>
+      </div>
+
+      <div id="panel-create" class="setup-panel">
+        <div class="only-setup-form">
+          <p id="setup-form-back-wrap" class="hint hidden"><button type="button" id="btn-setup-back-chooser" class="secondary linkish">← Back to wallets</button></p>
+          <label>Wallet name
+            <input id="wallet-name" type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="default" />
+          </label>
+          <p id="wallet-name-rule" class="hint rule"></p>
+          <label>Network
+            <select id="network">
+              <option value="" selected disabled>Choose a network…</option>
+              <option value="signet">Signet — practice network</option>
+              <option value="testnet">Testnet — practice network</option>
+              <option value="regtest">Regtest — local testing</option>
+              <option value="bitcoin">Bitcoin mainnet — real funds</option>
+            </select>
+          </label>
+          <p class="hint">There is no default network. Practice networks use worthless coins; mainnet uses real bitcoin.</p>
+          <label id="mainnet-confirm-wrap" class="confirm mainnet-confirm hidden">
+            <input id="mainnet-confirm" type="checkbox" />
+            <span><strong>Real funds:</strong> I understand this uses real bitcoin on Bitcoin mainnet. Mistakes cannot be undone.</span>
+          </label>
+          <label>Password
+            <input id="password" type="password" autocomplete="off" spellcheck="false" />
+          </label>
+          <p id="password-rule" class="hint rule"></p>
+          <p id="password-strength" class="hint password-strength" role="status"></p>
+          <label>Recovery phrase length
+            <select id="words">
+              <option value="12">12 words</option>
+              <option value="24">24 words</option>
+            </select>
+          </label>
+          <div class="row">
+            <button type="button" id="btn-create">Create wallet</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-recover" class="setup-panel hidden">
+        <p id="recover-form-back-wrap" class="hint hidden"><button type="button" id="btn-recover-back-chooser" class="secondary linkish">← Back to wallets</button></p>
+        <label>Wallet name
+          <input id="recover-wallet-name" type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="default" />
+        </label>
+        <p class="hint rule recover-wallet-name-rule"></p>
+        <label>Network
+          <select id="recover-network">
+            <option value="" selected disabled>Choose the network this phrase is for…</option>
+            <option value="signet">Signet — practice network</option>
+            <option value="testnet">Testnet — practice network</option>
+            <option value="regtest">Regtest — local testing</option>
+            <option value="bitcoin">Bitcoin mainnet — real funds</option>
+          </select>
+        </label>
+        <label id="recover-mainnet-confirm-wrap" class="confirm hidden">
+          <input id="recover-mainnet-confirm" type="checkbox" />
+          <span>I understand this recovers a wallet on Bitcoin mainnet (real funds).</span>
+        </label>
+        <div id="recover-birthday-root"></div>
+        <label>New password for this device
+          <input id="recover-password" type="password" autocomplete="off" spellcheck="false" />
+        </label>
+        <p class="hint rule recover-password-rule"></p>
+        <label>Recovery phrase (BIP-39)
+          <span class="secret-input-row">
+            <input id="recover-phrase" type="password" placeholder="twelve or twenty-four words" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off" />
+            <button type="button" id="btn-recover-phrase-toggle" class="secondary compact" aria-pressed="false" aria-label="Show recovery phrase">Show</button>
+          </span>
+        </label>
+        <label id="replace-confirm-wrap" class="confirm hidden">
+          <input id="replace-confirm" type="checkbox" />
+          <span>Replace the wallet file with this name on this device. This cannot be undone from the app.</span>
+        </label>
+        <div class="row">
+          <button type="button" id="btn-recover" class="secondary">Recover wallet</button>
+        </div>
+      </div>
+
+      <p id="setup-error" class="form-error hidden"></p>
+      <!-- Same loading card as the unlocked shell (startLoading), shown on the setup screen during Create / Recover / Unlock. -->
+      <div id="setup-loading-progress-root" class="loading-progress-root setup-loading-root hidden" hidden></div>
+    </section>
+
+    <section id="mnemonic-once" class="card mnemonic-card hidden"></section>
+
+    <section id="wallet-home" class="only-unlocked wallet-shell">
+      <aside class="sidebar" aria-label="Wallet sections">
+        <button type="button" class="sidebar-brand" id="btn-sidebar-brand" title="Open velumwallet.com" aria-label="Open Velum Wallet website">
+          <span class="app-mark" aria-hidden="true">
+            <svg class="brand-mark-svg app-tile-mark" width="34" height="34" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="64" height="64" rx="14" fill="#1B1410"/>
+              <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#3B2B22" stroke-width="1.5"/>
+              <path d="M32 17 L47 43 L17 43 Z" fill="none" stroke="#E8B07D" stroke-width="4" stroke-linejoin="round"/>
+              <circle cx="32" cy="17" r="6" fill="#C87D4B"/>
+              <circle cx="17" cy="43" r="6" fill="#C87D4B"/>
+              <circle cx="47" cy="43" r="6" fill="#C87D4B"/>
+            </svg>
+          </span>
+          <span class="sidebar-brand-copy">
+            <span class="sidebar-title">Velum Wallet</span><span class="sidebar-version hint">0.5.6</span>
+          </span>
+        </button>
+        <nav class="sidebar-nav" role="tablist">
+          <button type="button" class="nav-item active" data-nav="dashboard" role="tab" aria-selected="true">
+            <span class="nav-ico" aria-hidden="true"><svg class="nav-ico-svg" width="18" height="18" viewBox="0 0 20 20" fill="none"><rect x="2.5" y="5" width="15" height="11" rx="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M2.5 8.2 H17.5" stroke="currentColor" stroke-width="1.5"/><circle cx="14.2" cy="12.2" r="1.35" fill="currentColor"/></svg></span> Wallet
+          </button>
+          <button type="button" class="nav-item" data-nav="mix" role="tab" aria-selected="false">
+            <span class="nav-ico" aria-hidden="true"><svg class="nav-ico-svg" width="18" height="18" viewBox="0 0 20 20" fill="none"><circle cx="5" cy="5" r="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="15" cy="5" r="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="15" r="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M6.8 6.4 L8.8 12.8 M13.2 6.4 L11.2 12.8 M7.2 5 H12.8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg></span> Mix<span id="nav-mix-live-dot" class="nav-mix-live-dot hidden" hidden aria-hidden="true"></span>
+          </button>
+          <button type="button" class="nav-item" data-nav="mixdepths" role="tab" aria-selected="false">
+            <span class="nav-ico" aria-hidden="true"><svg class="nav-ico-svg" width="18" height="18" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="3.2" stroke="currentColor" stroke-width="1.35"/><circle cx="10" cy="10" r="1" fill="currentColor"/></svg></span> Coins
+          </button>
+          <button type="button" class="nav-item" data-nav="orderbook" role="tab" aria-selected="false">
+            <span class="nav-ico" aria-hidden="true"><svg class="nav-ico-svg" width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M4 4.5 H16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4 8 H14.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4 11.5 H13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4 15 H11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span> Orderbook
+          </button>
+          <button type="button" class="nav-item expert-only" data-nav="maker" role="tab" aria-selected="false">
+            <span class="nav-ico" aria-hidden="true"><svg class="nav-ico-svg" width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M10 3.2 L16.8 10 L10 16.8 L3.2 10 Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><circle cx="10" cy="10" r="2.2" fill="currentColor"/></svg></span> Maker
+          </button>
+          <button type="button" class="nav-item" data-nav="history" role="tab" aria-selected="false">
+            <span class="nav-ico" aria-hidden="true"><svg class="nav-ico-svg" width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M4.2 3.4 H13.6 L16.2 6 V16.6 H4.2 Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><path d="M13.6 3.4 V6 H16.2" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><path d="M7 9.2 H13.4 M7 12 H11.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="13.1" cy="14.6" r="2.3" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.3"/><path d="M13.1 13.2 V14.6 L14.2 15.3" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span> History
+          </button>
+          <button type="button" class="nav-item" data-nav="settings" role="tab" aria-selected="false">
+            <span class="nav-ico" aria-hidden="true"><svg class="nav-ico-svg" width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M10 3.2 L16.2 6.6 V13.4 L10 16.8 L3.8 13.4 V6.6 Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><circle cx="10" cy="10" r="2.2" stroke="currentColor" stroke-width="1.35"/></svg></span> Settings
+          </button>
+        </nav>
+        <div class="sidebar-privacy">
+          <span class="privacy-ico" aria-hidden="true"><svg class="nav-ico-svg" width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 2.8 L16.5 5.2 V11 C16.5 14.6 13.6 17.7 10 18.8 C6.4 17.7 3.5 14.6 3.5 11 V5.2 L10 2.8 Z" stroke="currentColor" stroke-width="1.45" fill="color-mix(in srgb, currentColor 12%, transparent)"/><circle cx="10" cy="10.5" r="2.1" fill="currentColor"/></svg></span>
+          <span>Privacy Mode Active</span>
+        </div>
+      </aside>
+
+      <div class="shell-main">
+        <header class="shell-topbar">
+          <div class="topbar-left">
+            <button type="button" id="btn-back-wallet" class="icon-btn back-btn hidden" title="Back to Wallet" aria-label="Back to Wallet">←</button>
+            <h2 id="shell-view-title" class="shell-view-title">Wallet</h2>
+          </div>
+          <div class="topbar-right">
+            <button type="button" id="global-mix-status" class="global-mix-status hidden" hidden title="Open Mix progress" aria-label="Open Mix progress">
+              <span class="global-mix-dot" aria-hidden="true"></span>
+              <span id="global-mix-status-label" class="global-mix-status-label"></span>
+            </button>
+            <div class="network-status-block" title="Network of the unlocked wallet">
+              <span class="net-dot" aria-hidden="true"></span>
+              <div class="net-text">
+                <span id="shell-network-name" class="net-name">—</span>
+                <span class="net-caption">Network Status</span>
+              </div>
+            </div>
+            <span id="mode-chip" class="mode-chip" title="UX mode — change in Settings">Easy</span>
+            <button type="button" id="btn-lock" class="icon-btn only-unlocked" title="Lock wallet" aria-label="Lock wallet"><svg class="nav-ico-svg" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="5" y="9" width="10" height="8" rx="1.6" stroke="currentColor" stroke-width="1.5"/><path d="M7.2 9 V7.2 a2.8 2.8 0 0 1 5.6 0 V9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+            <button type="button" id="btn-top-settings" class="icon-btn" title="Settings" aria-label="Settings"><svg class="nav-ico-svg" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3.2 L16.2 6.6 V13.4 L10 16.8 L3.8 13.4 V6.6 Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><circle cx="10" cy="10" r="2.2" stroke="currentColor" stroke-width="1.35"/></svg></button>
+          </div>
+        </header>
+        <div id="loading-progress-root" class="loading-progress-root hidden" hidden></div>
+        <section id="startup-gate" class="startup-gate hidden" hidden>
+          <p class="loading-kicker">Preparing wallet</p>
+          <p class="startup-gate-title">Starting Tor, Neutrino, and JoinMarket</p>
+          <p class="hint">The wallet opens for Mix and spending only after these services finish loading, so balances and CoinJoin are ready to use.</p>
+          <div id="startup-gate-error" class="form-error hidden"></div>
+          <div id="startup-retry-form" class="startup-retry hidden">
+            <label>Wallet password
+              <input id="startup-retry-password" type="password" autocomplete="off" />
+            </label>
+            <div class="row">
+              <button type="button" id="btn-startup-retry">Retry startup</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-dashboard" class="wallet-view" data-view="dashboard">
+          <div class="hero-row">
+            <div id="balance-card-root" class="hero-balance"></div>
+            <div class="hero-actions" aria-label="Wallet actions">
+              <button type="button" id="btn-mix" class="action-primary">
+                <span class="action-ico" aria-hidden="true"><svg class="nav-ico-svg" width="16" height="16" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="6.4" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="3.1" stroke="currentColor" stroke-width="1.3"/><path d="M10 5.2 V14.8 M5.2 10 H14.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.85"/></svg></span>
+                <span class="action-copy">
+                  <strong>Mix</strong>
+                  <span class="action-caption"><span class="caption-full">CoinJoin for privacy</span><span class="caption-short">CoinJoin privacy</span></span>
+                </span>
+              </button>
+              <button type="button" id="btn-receive" class="action-secondary">
+                <span class="action-ico" aria-hidden="true"><svg class="nav-ico-svg" width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 4 V13.5" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/><path d="M6.2 10.2 L10 14.2 L13.8 10.2" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 16.2 H15.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+                <span class="action-copy">
+                  <strong>Receive</strong>
+                  <span class="action-caption">Fresh address</span>
+                </span>
+              </button>
+              <button type="button" id="btn-send" class="action-secondary">
+                <span class="action-ico" aria-hidden="true"><svg class="nav-ico-svg" width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 16 V6.5" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/><path d="M6.2 9.8 L10 5.8 L13.8 9.8" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 3.8 H15.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>
+                <span class="action-copy">
+                  <strong>Send</strong>
+                  <span class="action-caption"><span class="caption-full">From one pocket</span><span class="caption-short">One pocket</span></span>
+                </span>
+              </button>
+              <button type="button" id="btn-offer" class="action-secondary action-offer expert-only">
+                <span class="action-ico" aria-hidden="true"><svg class="nav-ico-svg" width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 3.2 L17.2 10 L10 16.8 L2.8 10 Z" stroke="currentColor" stroke-width="1.45" fill="color-mix(in srgb, currentColor 10%, transparent)"/><circle cx="10" cy="10" r="1.7" fill="currentColor"/></svg></span>
+                <span class="action-copy">
+                  <strong>Offer</strong>
+                  <span class="action-caption"><span class="caption-full">Earn maker fees</span><span class="caption-short">Maker fees</span></span>
+                </span>
+              </button>
+            </div>
+          </div>
+          <div id="privacy-progress-root" class="privacy-progress-root"><div class="privacy-progress"><div class="pp-head"><span class="pp-label">Privacy progress</span></div><div class="pp-bar pp-bar-empty" role="img" aria-label="Privacy progress: sync to see your progress."></div><p class="pp-note">Sync your wallet to see your privacy progress. Unmixed coins stay more linkable.</p></div></div>
+          <div id="maker-panel-root" class="hidden"></div>
+          <div id="send-panel-root" class="hidden"></div>
+          <div id="recv-quick" class="hidden"></div>
+
+          <section class="card quiet-card md-section dashboard-panel">
+            <div class="card-head">
+              <div>
+                <h2 class="section-title"><span class="easy-only">Privacy pockets</span><span class="expert-only">Mixdepths</span></h2>
+                <p class="section-subhint">Five separate pockets. Spend from one pocket at a time.</p>
+              </div>
+              <button type="button" id="btn-open-mixdepths" class="secondary compact">Open details</button>
+            </div>
+            <div id="mixdepth-list"></div>
+          </section>
+
+          <section class="card quiet-card dashboard-panel activity-panel">
+            <div class="card-head">
+              <h2 class="section-title">Recent activity</h2>
+            </div>
+            <div id="activity-preview"></div>
+          </section>
+        </section>
+
+        <section id="view-mix" class="wallet-view hidden" data-view="mix">
+          <div class="mix-choice" role="group" aria-label="Choose Auto-Mix or Single Mix">
+            <button type="button" id="btn-mix-auto" class="mix-choice-card active" aria-pressed="true">
+              <strong>Auto-Mix</strong>
+              <span>Recommended for most beginners. Automatically mixes coins across pockets over time.</span>
+            </button>
+            <button type="button" id="btn-mix-single" class="mix-choice-card" aria-pressed="false">
+              <strong>Single Mix</strong>
+              <span>One CoinJoin now, from one pocket. Takes a few minutes.</span>
+            </button>
+          </div>
+          <div id="mix-panel-root" class="hidden"></div>
+          <div id="auto-mix-root" class="hidden"></div>
+        </section>
+
+        <section id="view-mixdepths" class="wallet-view hidden" data-view="mixdepths">
+          <section id="coins" class="coins-panel">
+            <div id="coins-lead-root" class="hidden"><p class="hint coins-lead">Your coins are grouped into five pockets. Keep each pocket separate when you spend.</p></div>
+            <div class="row tools-row coins-legacy-tools hidden">
+              <button type="button" id="btn-refresh-coins">Refresh coins</button>
+              <button type="button" id="btn-hygiene" class="secondary expert-only">Privacy check</button>
+              <button type="button" id="btn-check-spend" class="secondary expert-only" title="Check if these coins can be spent together">Spend together</button>
+              <button type="button" id="btn-clear-selection" class="secondary">Clear selection</button>
+            </div>
+            <div id="coins-error"></div>
+            <div id="hygiene-panel"></div>
+            <div id="coins-list"></div>
+            <div id="spend-check-result" aria-live="polite"></div>
+            <div id="combine-bar-root"></div>
+          </section>
+        </section>
+
+        <section id="view-orderbook" class="wallet-view hidden" data-view="orderbook">
+          <div id="orderbook-root"></div>
+        </section>
+
+        <section id="view-maker" class="wallet-view hidden" data-view="maker">
+          <div id="maker-tab-root"></div>
+        </section>
+
+        <section id="view-history" class="wallet-view hidden" data-view="history">
+          <section class="card quiet-card history-card">
+            <div id="history-root"></div>
+          </section>
+        </section>
+
+        <section id="view-settings" class="wallet-view hidden" data-view="settings">
+          <div class="settings-grid">
+            <section class="card quiet-card prefs-card settings-card" data-settings-group="appearance">
+              <h2 class="section-title">Appearance</h2>
+              <p class="hint settings-hint">Saved on this device. Same wallet and keys in every look.</p>
+              <div class="settings-stack">
+                <div class="prefs-block">
+                  <h3>Theme</h3>
+                  <div class="prefs-seg" role="group" aria-label="Theme">
+                    <button type="button" id="btn-theme-dark" data-theme-choice="dark">Dark</button>
+                    <button type="button" id="btn-theme-light" data-theme-choice="light" class="active">Light</button>
+                  </div>
+                </div>
+                <div class="prefs-block">
+                  <h3>Design style</h3>
+                  <p class="hint settings-hint">Copper (default) or the earlier Teal look.</p>
+                  <div class="prefs-seg" role="group" aria-label="Design style">
+                    <button type="button" id="btn-style-copper" data-style-choice="copper" class="active" aria-pressed="true">Copper</button>
+                    <button type="button" id="btn-style-teal" data-style-choice="teal" aria-pressed="false">Teal</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section class="card quiet-card prefs-card settings-card" data-settings-group="mode">
+              <h2 class="section-title">Mode</h2>
+              <p class="hint settings-hint">Easy: plain language, unsafe merges blocked. Expert: coin control and Offer, with privacy warnings.</p>
+              <div class="prefs-block">
+                <div class="prefs-seg" role="group" aria-label="UX mode">
+                  <button type="button" id="btn-mode-easy" data-mode-choice="easy" class="active">Easy</button>
+                  <button type="button" id="btn-mode-expert" data-mode-choice="expert">Expert</button>
+                </div>
+                <div id="mode-descriptions-root"></div>
+              </div>
+            </section>
+            <section class="card quiet-card settings-card" data-settings-group="network">
+              <h2 class="section-title">Connection &amp; backends</h2>
+              <p class="hint settings-hint">Tor, Neutrino, and JoinMarket run on this device; if Tor fails, the wallet stops rather than connecting in the clear.</p>
+              <div class="row tools-row settings-actions">
+                <button type="button" id="btn-sync">Sync</button>
+                <button type="button" id="btn-backend-status" class="secondary">Status</button>
+                <button type="button" id="btn-shutdown" class="secondary">Stop backends</button>
+              </div>
+              <label class="hint sync-password-field">Password for Sync
+                <input id="sync-password" type="password" autocomplete="off" />
+              </label>
+              <div class="status-area">
+                <div id="backend-banner"></div>
+                <pre id="backend-status" class="status collapsed"></pre>
+                <p id="sync-status" class="hint hidden"></p>
+                <p id="totals" class="hidden"></p>
+                <p id="hygiene-policy" class="hidden"></p>
+              </div>
+            </section>
+            <section class="card quiet-card prefs-card settings-card" data-settings-group="notifications">
+              <div id="notifications-settings-root"></div>
+            </section>
+            <section class="card quiet-card prefs-card settings-card" data-settings-group="mix-defaults">
+              <h2 class="section-title">Mix defaults</h2>
+              <div class="prefs-block prefs-makers">
+                <h3>Mix makers</h3>
+                <p class="hint settings-hint">Makers Mix asks for (2–20, default <strong>4</strong>). More makers: stronger privacy, higher fees, slower fill. Never lowered on its own.</p>
+                <p class="hint makers-current" id="settings-makers-current">Current choice: 4 makers (the default).</p>
+                <div class="prefs-seg" role="group" aria-label="Mix makers">
+                  <button type="button" data-makers-choice="2" aria-pressed="false">2</button>
+                  <button type="button" data-makers-choice="3" aria-pressed="false">3</button>
+                  <button type="button" data-makers-choice="4" class="active" aria-pressed="true">4</button>
+                  <button type="button" data-makers-choice="5" aria-pressed="false">5</button>
+                  <button type="button" data-makers-choice="6" aria-pressed="false">6</button>
+                </div>
+                <label class="hint prefs-makers-custom">Custom number
+                  <input id="settings-makers-custom" type="number" min="2" max="20" value="4" aria-describedby="settings-makers-error settings-makers-note" />
+                </label>
+                <p class="form-error hidden" id="settings-makers-error" role="alert" aria-live="polite"></p>
+                <p class="hint settings-hint" id="settings-makers-note">Changing this away from 4 can weaken privacy. Mix will ask you to acknowledge that before Confirm.</p>
+              </div>
+            </section>
+            <section class="card quiet-card rescan-card settings-card" id="rescan-older-card" data-settings-group="rescan">
+              <h2 class="section-title">Rescan older history</h2>
+              <p class="hint settings-hint">Recovered with too recent a birthday? Scanning further back only ever widens the history window — it never narrows it and never moves coins. Progress is shown while it runs.</p>
+              <p class="hint" id="rescan-scanned-from" role="status"></p>
+              <div id="rescan-birthday-root"></div>
+              <label class="hint rescan-password-field">Wallet password
+                <input id="rescan-password" type="password" autocomplete="off" spellcheck="false" />
+              </label>
+              <div class="row settings-actions">
+                <button type="button" id="btn-rescan-older" class="secondary">Rescan older history</button>
+              </div>
+              <p class="hint" id="rescan-status" role="status"></p>
+            </section>
+            <section class="card quiet-card recovery-card settings-card" id="recovery-phrase-card" data-settings-group="security">
+              <h2 class="section-title">Recovery phrase</h2>
+              <p class="hint recovery-warning"><strong>Anyone with these words can spend the wallet.</strong> Only show them somewhere private. Never type them into a website, photograph them for cloud storage, or send them to anyone — no support team will ever ask for them.</p>
+              <p class="hint settings-hint">Enter your wallet password to show the phrase. It hides again when you leave Settings.</p>
+              <form id="recovery-phrase-form" class="recovery-form" autocomplete="off">
+                <label class="hint">Wallet password
+                  <input id="recovery-phrase-password" type="password" autocomplete="off" />
+                </label>
+                <div class="row settings-actions">
+                  <button type="submit" id="btn-recovery-show">Show recovery phrase</button>
+                </div>
+              </form>
+              <p id="recovery-phrase-error" class="form-error hidden" role="alert"></p>
+              <div id="recovery-phrase-reveal" class="recovery-reveal hidden">
+                <ol id="recovery-phrase-words" class="recovery-words" aria-label="Recovery phrase words"></ol>
+                <div class="row settings-actions">
+                  <button type="button" id="btn-recovery-hide" class="secondary">Hide</button>
+                </div>
+              </div>
+            </section>
+            <section class="card quiet-card quit-card settings-card" data-settings-group="wallet">
+              <h2 class="section-title">Wallet</h2>
+              <div class="settings-stack">
+                <div>
+                  <h3>Transaction history</h3>
+                  <p class="hint settings-hint">Incoming, outgoing, and Mix ledger.</p>
+                  <div class="row settings-actions"><button type="button" class="secondary" data-action="view-all-history">Open History</button></div>
+                  <div id="activity-full" class="hidden"></div>
+                </div>
+                <div>
+                  <h3>Quit Velum</h3>
+                  <p class="hint settings-hint">The window's X only minimizes, so a running Mix is never stopped by accident. Quit closes Velum and its background services.</p>
+                  <div class="row settings-actions">
+                    <button type="button" id="btn-quit-settings" class="secondary quit-btn">Quit Velum</button>
+                  </div>
+                  <p id="quit-status" class="hint" role="status"></p>
+                </div>
+              </div>
+            </section>
+            <section class="card quiet-card about-card settings-card" id="about-velum-card" data-settings-group="about">
+              <h2 class="section-title">About Velum Wallet</h2>
+              <p class="hint"><strong>Velum Wallet 0.5.6</strong> · Open-source, non-commercial Bitcoin privacy wallet (MIT License).</p>
+              <p class="about-disclaimer"><strong>Independent Project &amp; Official Channels:</strong> Velum Wallet is an independent, non-commercial, open-source Bitcoin-only desktop wallet with no exchange, no token, no cloud custody, no mobile app, and no affiliation with any similarly named wallet, exchange, or service.</p>
+              <p class="about-disclaimer"><strong>Official website &amp; updates:</strong> Always download new releases from <code>https://velumwallet.com</code> and verify GPG signatures (Key ID <code>652B262562C9FDCF</code>) at <code>https://velumwallet.com/verify</code>. Velum Wallet makes zero background auto-update network requests.</p>
+              <div class="row settings-actions">
+                <button type="button" id="btn-about-website" class="secondary">Open velumwallet.com</button>
+                <button type="button" id="btn-about-verify" class="secondary">Verify signatures (velumwallet.com/verify)</button>
+              </div>
+              <p class="about-disclaimer"><strong>Non-commercial open-source software:</strong> Velum Wallet is strictly free, non-commercial, independent open-source software. It is not a company and provides no commercial service. The project collects no fees or commissions and solicits no donations. Bitcoin network fees are paid to miners, and optional JoinMarket maker fees are paid directly between peers.</p>
+              <p class="about-disclaimer"><strong>Non-custodial local software:</strong> Velum Wallet is a non-custodial desktop interface that runs locally and connects to the decentralized JoinMarket protocol. The project operates no central coordinator and no hosted servers for the wallet. The project and its contributors have no access to or control over users' keys or funds.</p>
+              <p class="about-disclaimer"><strong>No warranty or liability:</strong> This software is provided "AS IS", without warranty of any kind, express or implied, and without liability of any kind. To the maximum extent permitted by applicable law, the authors, contributors, and copyright holders are not liable for any claim, damages, or loss, including loss of Bitcoin or other funds, arising from or in connection with the software or its use.</p>
+              <p class="about-disclaimer"><strong>User responsibility:</strong> Users are solely responsible for safeguarding their recovery seed phrase, wallet files, backups, and passwords; for verifying the integrity and authenticity of the software before installing or using it; and for ensuring that their use complies with all applicable local laws and regulations. The software is intended for lawful use to protect ordinary financial privacy and Bitcoin fungibility.</p>
+            </section>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="only-setup-chrome">
+    <p>Velum Wallet 0.5.6 · After unlock, Mix runs a JoinMarket taker CoinJoin (maker fees apply; this wallet charges 0).</p>
+  </footer>
+  <script src="form-helpers.js"></script>
+  <script src="brand-art.js"></script>
+  <script src="ui-prefs.js"></script>
+  <script src="setup-view.js"></script>
+  <script src="qrcode.js"></script>
+  <script src="privacy-progress.js"></script>
+  <script src="coins-view.js"></script>
+  <script src="dashboard-view.js"></script>
+  <script src="orderbook-view.js"></script>
+  <script src="tumbler-view.js"></script>
+  <script src="context-menu.js"></script>
+  <script src="history-view.js"></script>
+  <script src="maker-view.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

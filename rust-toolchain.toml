@@ -1,0 +1,12 @@
+# Pinned toolchain for reproducible builds. Do not float on "stable":
+# a silent compiler change between two builds of a wallet release is a
+# supply-chain variable. Bump deliberately in its own reviewed change,
+# re-run the full test suite and scripts/check-supply-chain.*, and note
+# the bump in the release notes. rustup downloads the pinned toolchain
+# on first use, so fetch it through the approved VPN/proxy route
+# (OPS-SECURITY.md) before going offline.
+# Practical minimum for the dependency tree is rustc 1.88+ (Tauri 2 /
+# recent URL/ICU crates); the pin below is the release toolchain.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"

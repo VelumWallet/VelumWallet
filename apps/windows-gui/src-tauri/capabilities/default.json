@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2/capability",
+  "identifier": "default",
+  "description": "Velum Wallet main window: app commands plus opening the one project website and exact mempool.space transaction pages. No bundled core permission set, no filesystem/http/dialog/clipboard plugins.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    {
+      "identifier": "shell:allow-open",
+      "allow": [
+        {
+          "url": "^https://velumwallet\\.com$"
+        },
+        {
+          "url": "^https://velumwallet\\.com/verify$"
+        },
+        {
+          "url": "^https://mempool\\.space/tx/[0-9a-fA-F]{64}$"
+        },
+        {
+          "url": "^https://mempool\\.space/signet/tx/[0-9a-fA-F]{64}$"
+        }
+      ]
+    }
+  ]
+}

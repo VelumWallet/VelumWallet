@@ -1,0 +1,13 @@
+# cargo-audit policy. cargo-audit natively reads
+# .cargo/audit.toml; this repo keeps the reviewed copy here and the
+# check-supply-chain scripts pass the equivalent flags explicitly
+# (--deny warnings) so the gate enforces this policy as shipped.
+# Note: this file is already at .cargo/audit.toml, so plain
+# `cargo audit` enforce it too. Waivers need justification + expiry in
+# a comment here, reviewed like code. No waivers today.
+
+[advisories]
+ignore = []
+
+[output]
+deny = ["warnings"]

@@ -1,0 +1,57 @@
+# Example JoinMarket NG bitcoin backend settings for Neutrino.
+#
+# WARNINGS -- read before copying:
+# * This example is network-explicit, not network-neutral-by-default:
+#   you MUST set [network_config] network to the network of the wallet
+#   you will open ("bitcoin" for mainnet with real funds, "signet" only
+#   for practice with test coins). A mismatch can make the daemon watch
+#   or broadcast on the wrong network.
+# * The Windows GUI writes its own managed copy under
+#   runtime/data/jm/config.toml; this file is for manual/operator runs.
+# * Never commit real paths, tokens, or a filled-in copy of this file.
+# * Loopback only: neutrino_url, the Tor SOCKS endpoint, and the
+#   orderbook API must stay on 127.0.0.1. Do not bind them to a LAN or
+#   public address.
+
+[bitcoin]
+backend_type = "neutrino"
+# HTTPS with certificate + auth token is the only supported shape for a
+# wallet holding real funds. Point the cert/token paths at files that
+# actually exist (relative paths are under the JM data dir) and keep
+# the token file readable only by your user account.
+neutrino_url = "https://127.0.0.1:8334"
+neutrino_tls_cert = "neutrino/tls.cert"
+neutrino_auth_token_file = "neutrino/auth_token"
+# Plain http:// with NEUTRINO_NO_AUTH exposes the Neutrino API to every
+# local process. It exists for disposable practice-network development
+# only; never use it with a mainnet wallet or real funds.
+
+[tor]
+socks_host = "127.0.0.1"
+socks_port = 9050
+control_enabled = false
+
+[network_config]
+# MUST match the wallet's network. "bitcoin" = mainnet (real funds).
+# Change to "signet" only for practice with test coins.
+network = "bitcoin"
+
+# Loopback-only order book HTTP API (started by the wallet after Tor).
+[orderbook_watcher]
+http_host = "127.0.0.1"
+http_port = 8000
+
+# Taker policy pinned explicitly (0.45.0 re-pin prep, docs/REPIN_0.45.0.md).
+# The GUI managed config pins this same key/value and verifies it
+# pre/post write; this example mirrors it for manual/operator runs.
+# NOTE: bare_pubkey_policy is a JoinMarket NG 0.45.0 key -- a 0.44.1
+# daemon may warn about the unknown key. Do not delete the pin to
+# silence that warning on a 0.45.0 runtime; the value is deliberate:
+# "strict" skips makers advertising bare pubkeys (legacy script types
+# that weaken CoinJoin privacy). It can thin the usable maker book,
+# which is visible and retryable in Mix preview; a privacy downgrade
+# from a legacy maker is silent and irreversible. Beginner safety
+# therefore chooses strict, and Mix never silently reduces the maker
+# count to compensate.
+[taker]
+bare_pubkey_policy = "strict"

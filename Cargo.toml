@@ -1,0 +1,43 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/wallet-core",
+    "apps/windows-gui/src-tauri",
+]
+default-members = ["crates/wallet-core"]
+
+[workspace.package]
+version = "0.5.6"
+edition = "2021"
+# Minimum supported rustc for the dependency tree. Release builds use
+# the exact toolchain pinned in rust-toolchain.toml, never floating
+# stable, and always build with --locked.
+rust-version = "1.88"
+license = "MIT"
+publish = false
+
+# Supply chain: registry dependencies only (no git/path deps beyond the
+# workspace itself), Cargo.lock committed, and
+# scripts/check-supply-chain.sh/.ps1 (cargo audit + cargo deny, failing
+# closed) run before every release build and on every lockfile change.
+# Known duplicate versions in the tree (rand 0.8 direct + 0.10
+# transitive, two reqwest majors via Tauri, several getrandom/chacha20/
+# digest/base64/windows-sys versions) are reviewed in the gate output;
+# shrinking them is welcome but must not be done by loosening pins.
+# Direct rand stays 0.8 until wallet-core migrates thread_rng() call
+# sites to the rand 0.10 API in the same change that bumps this pin.
+[workspace.dependencies]
+wallet-core = { path = "crates/wallet-core" }
+bitcoin = { version = "0.32", default-features = false, features = ["std", "rand-std"] }
+bip39 = { version = "3", features = ["rand"] }
+argon2 = "0.5"
+chacha20poly1305 = "0.10"
+rand = "0.8"
+zeroize = { version = "1", features = ["derive", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "time", "io-util", "sync"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+url = "2"
+tempfile = "3"
