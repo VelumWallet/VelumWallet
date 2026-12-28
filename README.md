@@ -4,6 +4,8 @@
 
 Velum Wallet is a free, open-source, non-commercial privacy-focused Bitcoin desktop wallet for Windows. It combines native **JoinMarket** CoinJoin privacy, a **Neutrino (BIP 157/158)** light client, and bundled **Tor** routing in a beginner-friendly interface — with no full node required, no coordinator server, and **zero Velum operator fees**. It is general-purpose software for protecting ordinary financial privacy and improving Bitcoin fungibility.
 
+> **Beta Release:** Velum Wallet `v0.5.6` is a **beta release** under active development, and we are continuously working on improvements and updates. Please back up your seed phrase and verify the backup, and start with **Signet** or small amounts on Mainnet. Found a bug or have feedback? Please report it on [GitHub Issues](https://github.com/VelumWallet/VelumWallet/issues).
+
 [Core Architecture](#core-architecture--bundled-components) · [Key Features](#key-features) · [Seed Recovery & Moving to Another Wallet](#seed-recovery--moving-to-another-wallet) · [Troubleshooting & Common Errors](#troubleshooting--common-errors) · [Verify Downloads](#verify-gpg-signature--sha-256-checksum) · [Build from Source](#build-from-source)
 
 - **Website & Visual Manual:** [velumwallet.com](https://velumwallet.com)
