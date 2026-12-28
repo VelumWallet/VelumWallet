@@ -9,15 +9,15 @@ Velum Wallet is a free, open-source, non-commercial privacy-focused Bitcoin desk
 [Core Architecture](#core-architecture--bundled-components) · [Key Features](#key-features) · [Seed Recovery & Moving to Another Wallet](#seed-recovery--moving-to-another-wallet) · [Troubleshooting & Common Errors](#troubleshooting--common-errors) · [Verify Downloads](#verify-gpg-signature--sha-256-checksum) · [Build from Source](#build-from-source)
 
 - **Website & Visual Manual:** [velumwallet.com](https://velumwallet.com)
-- **Latest Release:** [`v0.5.3` on GitHub Releases](https://github.com/__VELUM_GH_OWNER__/velum-wallet/releases/latest)
-- **Release Paper:** [docs/RELEASE-PAPER-v0.5.3.md](docs/RELEASE-PAPER-v0.5.3.md)
-- **Release Notes:** [docs/RELEASE-NOTES-v0.5.3.md](docs/RELEASE-NOTES-v0.5.3.md)
+- **Latest Release:** [`v0.5.6 (Beta)` on GitHub Releases](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.6)
+- **Release Paper:** [Release Paper v0.5.6 (Beta)](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.6)
+- **Release Notes:** [Release Notes v0.5.6 (Beta)](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.6)
 - **PGP Release Key:** [KEYS.asc](KEYS.asc) (`DD38 3549 DAFA 76D6 8270 16A2 652B 2625 62C9 FDCF`, Key ID `652B262562C9FDCF`)
 
 > **Independent Project & Official Channels:**
 > Velum Wallet is an independent, non-commercial, open-source Bitcoin-only desktop wallet. It has no exchange, no token, no cloud custody, no mobile app, and no affiliation with any similarly named wallet, exchange, or service. Only trust official links on [velumwallet.com](https://velumwallet.com), our verified Nostr identity (`_@velumwallet.com`), and releases signed with GPG key `652B262562C9FDCF`.
 
-![Velum Wallet 0.5.3 Overview](docs/media/overview.png)
+![Velum Wallet 0.5.6 Overview](docs/media/overview.png)
 
 ---
 
@@ -164,32 +164,32 @@ Always verify both the PGP signature and the SHA-256 checksum before running the
 - **Fingerprint:** `DD38 3549 DAFA 76D6 8270 16A2 652B 2625 62C9 FDCF`
 - **Key ID:** `652B262562C9FDCF`
 
-Download `VelumWallet-0.5.3-c585c47-setup.exe`, `SHA256SUMS`, `SHA256SUMS.asc`, and `KEYS.asc` from the [GitHub Releases page](https://github.com/__VELUM_GH_OWNER__/velum-wallet/releases/latest) into the same folder.
+Download `VelumWallet-0.5.6-x64-setup.exe` (`347,507,244` bytes, SHA-256 `d74f7966d69893cf9c40fd0b774c2c3650da143e46b1ff6db0ec2f10f275bcc1`), `SHA256SUMS.txt`, `SHA256SUMS.txt.asc`, and `velum-release-signing-key.asc` from the [GitHub Releases page](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.6) into the same folder. The signing key is also in this repository as [KEYS.asc](KEYS.asc).
 
 ### Windows (PowerShell)
 
 ```powershell
 # 1. Import the release signing key (one time) and verify its fingerprint
-gpg --import KEYS.asc
+gpg --import velum-release-signing-key.asc
 gpg --fingerprint 652B262562C9FDCF
 # Expected: DD38 3549 DAFA 76D6 8270  16A2 652B 2625 62C9 FDCF
 
-# 2. Verify the detached PGP signature on SHA256SUMS
-gpg --verify SHA256SUMS.asc SHA256SUMS
+# 2. Verify the detached PGP signature on SHA256SUMS.txt
+gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
 # Expected: Good signature from "Velum Wallet Release Signing <releases@velumwallet.com>"
 
-# 3. Verify the installer SHA-256 hash matches SHA256SUMS
-(Get-FileHash .\VelumWallet-0.5.3-c585c47-setup.exe -Algorithm SHA256).Hash.ToLower()
-Get-Content .\SHA256SUMS
+# 3. Verify the installer SHA-256 hash matches SHA256SUMS.txt
+(Get-FileHash .\VelumWallet-0.5.6-x64-setup.exe -Algorithm SHA256).Hash.ToLower()
+Get-Content .\SHA256SUMS.txt
 ```
 
 ### Linux / macOS
 
 ```bash
-gpg --import KEYS.asc
+gpg --import velum-release-signing-key.asc
 gpg --fingerprint 652B262562C9FDCF
-gpg --verify SHA256SUMS.asc SHA256SUMS
-sha256sum -c SHA256SUMS
+gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt
 ```
 
 ---
@@ -208,8 +208,8 @@ Velum Wallet is built with Rust, Tauri v2, and a static HTML/CSS/JS frontend (no
 ### Build Commands
 
 ```powershell
-git clone https://github.com/__VELUM_GH_OWNER__/velum-wallet.git
-cd velum-wallet
+git clone https://github.com/VelumWallet/VelumWallet.git
+cd VelumWallet
 
 # Run Rust workspace tests
 cargo test --workspace
@@ -225,8 +225,8 @@ See [docs/WINDOWS_INSTALLER.md](docs/WINDOWS_INSTALLER.md) and [docs/ARCHITECTUR
 
 ## Documentation
 
-- [Release Paper v0.5.3](docs/RELEASE-PAPER-v0.5.3.md) — Architecture, JoinMarket privacy model, threat model & non-goals, Maker economics, and Signet verification evidence
-- [Release Notes v0.5.3](docs/RELEASE-NOTES-v0.5.3.md) — Artifacts, checksums, highlights, and upgrade notes
+- [Release Paper v0.5.6 (Beta)](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.6) — Architecture, JoinMarket privacy model, threat model & non-goals, Maker economics, and Signet verification evidence
+- [Release Notes v0.5.6 (Beta)](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.6) — Artifacts, checksums, highlights, and upgrade notes
 - [User Manual](docs/USER_MANUAL.md) — Full step-by-step guide
 - [Seed Recovery & Moving to Another Wallet](docs/USER_MANUAL.md#seed-recovery--moving-to-another-wallet) — Move funds to a new wallet or import your seed
 - [Troubleshooting & Common Errors](docs/USER_MANUAL.md#troubleshooting--common-errors) — Causes and fixes for common messages
