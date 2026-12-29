@@ -637,6 +637,84 @@ async fn start_send(
         .await
 }
 
+/// Check PoDLE mix eligibility (confirmations, 20% size, remaining attempts) for a pocket.
+#[tauri::command]
+fn podle_preflight(
+    state: S<'_>,
+    mixdepth: u32,
+    amount_sats: u64,
+) -> Result<wallet_core::podle::PodlePocketPreflight, GuiError> {
+    state.podle_preflight(mixdepth, amount_sats)
+}
+
+/// Preview a one-click "Refresh coins" same-pocket sweep for a pocket.
+#[tauri::command]
+async fn preview_refresh_coins(
+    state: S<'_>,
+    mixdepth: u32,
+    fee: Option<SendFeeChoice>,
+) -> Result<SendPreview, GuiError> {
+    state.preview_refresh_coins(mixdepth, fee).await
+}
+
+/// Confirm and broadcast a previously previewed "Refresh coins" sweep.
+#[tauri::command]
+async fn start_refresh_coins(
+    state: S<'_>,
+    password: String,
+    mixdepth: u32,
+    fee: Option<SendFeeChoice>,
+) -> Result<SendBroadcastResult, GuiError> {
+    let password = secret_protection::SecretString::new(password);
+    state.start_refresh_coins(&password, mixdepth, fee).await
+}
+
+/// Open the JoinMarket diagnostic log folder in the OS file manager (Expert Mode).
+#[tauri::command]
+fn open_log_folder(state: S<'_>) -> Result<String, GuiError> {
+    let dir = state.log_folder_path();
+    let display = dir.display().to_string();
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg(&dir)
+            .spawn()
+            .map_err(|e| GuiError::invalid(format!("Could not open log folder: {e}")))?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&dir)
+            .spawn()
+            .map_err(|e| GuiError::invalid(format!("Could not open log folder: {e}")))?;
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
+    }
+    Ok(display)
+}
+
+/// Export redacted daemon logs and schedules to a ZIP archive for bug reports (Expert Mode).
+#[tauri::command]
+fn export_diagnostic_logs(
+    state: S<'_>,
+) -> Result<wallet_core::diagnostics::ExportLogsResult, GuiError> {
+    state.export_diagnostic_logs()
+}
+
+/// Resume Auto-Mix after a user-confirmed Refresh coins reaches 5 confirmations.
+#[tauri::command]
+async fn tumbler_resume_after_refresh(
+    state: S<'_>,
+    target_mixdepth: Option<u32>,
+    parameters: Option<wallet_core::TumblerParameters>,
+) -> Result<TumblerPlanView, GuiError> {
+    state
+        .tumbler_resume_after_refresh(target_mixdepth, parameters)
+        .await
+}
+
 /// Address-reuse warnings and mixdepth consistency blocks for the wallet.
 #[tauri::command]
 fn hygiene_report(state: S<'_>) -> Result<HygieneReport, GuiError> {
@@ -1135,6 +1213,11 @@ pub fn run() {
             check_spend,
             preview_send,
             start_send,
+            podle_preflight,
+            preview_refresh_coins,
+            start_refresh_coins,
+            open_log_folder,
+            export_diagnostic_logs,
             hygiene_report,
             backend_status,
             preview_mix,
@@ -1161,6 +1244,7 @@ pub fn run() {
             tumbler_status,
             tumbler_stop,
             tumbler_delete_plan,
+            tumbler_resume_after_refresh,
             open_tx_in_explorer,
             address_type_info,
             set_title_bar_theme,

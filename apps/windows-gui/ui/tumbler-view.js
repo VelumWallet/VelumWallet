@@ -189,8 +189,16 @@
       "network fee. Maker sessions inside the plan run as 0-fee offers. This wallet charges 0.";
   }
 
-  /** Short status badge for the schedule table (pending variants map to Waiting). */
-  function phaseBadge(status) {
+  function maxAttemptsForPlan(plan) {
+    var retries = plan && plan.parameters && plan.parameters.max_phase_retries != null
+      ? Number(plan.parameters.max_phase_retries)
+      : 3;
+    if (!isFinite(retries) || retries < 1) retries = 3;
+    return retries + 1;
+  }
+
+  /** Short status badge for the schedule table (pending variants map to Waiting or Retrying). */
+  function phaseBadge(status, phase, planRunning, maxAttempts) {
     var st = String(status || "pending").toLowerCase();
     if (st === "running") return { key: "running", label: "Running" };
     if (st === "completed") return { key: "done", label: "Done" };
@@ -198,6 +206,11 @@
     if (st === "skipped") return { key: "skipped", label: "Skipped" };
     if (st === "cancelled") return { key: "cancelled", label: "Cancelled" };
     if (st === "awaiting_confirmation") return { key: "waiting", label: "Waiting for confirmations" };
+    var attempts = phase && Number(phase.attempt_count) > 0 ? Number(phase.attempt_count) : 0;
+    if (planRunning && attempts > 0) {
+      var cap = maxAttempts && maxAttempts > 0 ? maxAttempts : 4;
+      return { key: "retrying", label: "Retrying (attempt " + attempts + " of " + cap + ")" };
+    }
     return { key: "waiting", label: "Waiting" };
   }
 
@@ -220,7 +233,10 @@
     if (p.target_mixdepth != null) return Number(p.target_mixdepth);
     for (var j = i + 1; j < phases.length; j++) {
       if (phases[j] && phases[j].kind === "taker_coinjoin" && phases[j].mixdepth != null) {
-        return Number(phases[j].mixdepth);
+        var nextMd = Number(phases[j].mixdepth);
+        if (p.mixdepth == null || nextMd !== Number(p.mixdepth)) {
+          return nextMd;
+        }
       }
     }
     if (plan && plan.destination_mixdepth != null) return Number(plan.destination_mixdepth);
@@ -253,16 +269,29 @@
    * status badge. Failed steps get a separated error callout below the
    * table instead of dense inline text under the row.
    */
-  function renderPhases(plan, mode) {
+  function getErrorGuide() {
+    if (root && root.ErrorGuide) return root.ErrorGuide;
+    if (typeof require === "function" && typeof module !== "undefined") {
+      try { return require("./error-guide.js"); } catch (_) {}
+    }
+    return null;
+  }
+
+  function renderPhases(plan, mode, opts) {
+    opts = opts || {};
     var phases = Array.isArray(plan.phases) ? plan.phases : [];
     if (!phases.length) return "";
     var pocketWord = mode === "expert" ? "Mixdepth" : "Pocket";
     var routeWord = mode === "expert" ? "mixdepth" : "Pocket";
     var rows = "";
     var callouts = "";
+    var planRunning = String(plan.status || "").toLowerCase() === "running" && !plan.stale;
+    var maxAttempts = maxAttemptsForPlan(plan);
+    var lastErrors = opts.lastStepErrors || {};
+    var guide = getErrorGuide();
     phases.forEach(function (p, i) {
       var stepNo = (p.index != null ? Number(p.index) : i) + 1;
-      var badge = phaseBadge(p.status);
+      var badge = phaseBadge(p.status, p, planRunning, maxAttempts);
       var isMaker = p.kind === "maker_session";
       var route;
       if (isMaker) {
@@ -298,7 +327,7 @@
       if (p.amount) extras.push(mode === "expert" ? formatSats(p.amount) : formatBtc(p.amount));
       if (p.target_cj_count != null) extras.push("target " + p.target_cj_count + " CoinJoins");
       if (p.cj_served != null) extras.push(p.cj_served + " served");
-      if (mode === "expert" && p.attempt_count) extras.push("attempts " + p.attempt_count);
+      if (Number(p.attempt_count) > 0) extras.push("attempt " + p.attempt_count + " of " + maxAttempts);
       rows += '<tr class="tumbler-phase" data-phase-status="' + esc(p.status || "pending") +
         '" data-step="' + esc(stepNo) + '">' +
         '<th scope="row" class="tumbler-col-step">' + esc(stepNo) +
@@ -315,13 +344,29 @@
         rows += '<tr class="tumbler-phase-txid"><td colspan="6"><span class="hint mono">Step ' +
           esc(stepNo) + " txid " + txidHtml(p.txid) + "</span></td></tr>";
       }
-      if (p.error) callouts += stepErrorCallout(stepNo, p.error);
+      var stepErr = p.error || lastErrors[stepNo] || lastErrors[String(stepNo)] || "";
+      if (stepErr) {
+        if (guide && typeof guide.renderBlockingErrorHtml === "function") {
+          var pm = String(stepErr).match(/\S*[\\/]\S*/);
+          var pathHtml = pm && pm[0].length > 24
+            ? '<p class="tumbler-step-error-path"><code>' + esc(pm[0].replace(/[.,;:]+$/, "")) + "</code></p>"
+            : "";
+          callouts += '<div class="tumbler-step-error" role="alert" data-step="' + esc(stepNo) + '">' +
+            '<p class="hint"><strong>Step ' + esc(stepNo) +
+            (p.error ? " failed" : " previous attempt") + "</strong></p>" +
+            guide.renderBlockingErrorHtml(stepErr, { area: "automix", mixdepth: p.mixdepth }) +
+            pathHtml +
+            "</div>";
+        } else {
+          callouts += stepErrorCallout(stepNo, stepErr);
+        }
+      }
     });
     return '<div class="tumbler-schedule-wrap"><table class="tumbler-schedule">' +
       "<caption>Auto-Mix schedule</caption><thead><tr>" +
       '<th scope="col">Step #</th><th scope="col">' + pocketWord + "</th>" +
       '<th scope="col">Makers</th><th scope="col">Destination</th>' +
-      '<th scope="col">Planned wait</th><th scope="col">Status</th>' +
+      '<th scope="col" title="Pause after this step finishes before the next step starts">Wait after this step</th><th scope="col">Status</th>' +
       "</tr></thead><tbody>" + rows + "</tbody></table></div>" + callouts;
   }
 
@@ -395,7 +440,7 @@
       }
       values[key] = n;
     }
-    intField("maker_count_min", "Minimum makers", 1, 20);
+    intField("maker_count_min", "Minimum makers", 2, 20);
     intField("maker_count_max", "Maximum makers", 1, 20);
     intField("mintxcount", "Minimum transactions per round", 1, 100);
     if (values.maker_count_min != null && values.maker_count_max != null &&
@@ -494,11 +539,28 @@
         out.stage = 3;
         out.text = "This round's CoinJoin was broadcast. Auto-Mix waits for confirmations before the next round.";
       } else if (cs === "pending" || cs === "waiting" || cs === "scheduled") {
-        out.badge = "Waiting for next scheduled round";
-        out.stage = 0;
-        out.text = "The next round starts after its planned wait" +
-          (info.waitSeconds ? " (about " + formatDuration(info.waitSeconds) + " planned for this step)" : "") +
-          ". Planned waits make the schedule look less regular.";
+        var curAttempts = current && Number(current.attempt_count) > 0 ? Number(current.attempt_count) : 0;
+        var maxAtt = maxAttemptsForPlan(plan);
+        if (curAttempts > 0) {
+          var retryDelaySec = (Number(plan && plan.retry_delay_seconds) || 1800) * curAttempts;
+          var stepNoNow = current && current.index != null ? Number(current.index) + 1 : idx + 1;
+          var lastStepErr = (opts && opts.lastStepErrors && (opts.lastStepErrors[stepNoNow] || opts.lastStepErrors[String(stepNoNow)])) || "";
+          out.badge = "Retrying (attempt " + curAttempts + " of " + maxAtt + ")";
+          out.stage = 0;
+          out.text = "Attempt " + curAttempts + " of " + maxAtt + " didn't complete — retrying in about " +
+            formatDuration(retryDelaySec) + ". No funds moved.";
+          if (lastStepErr) {
+            var eg = getErrorGuide();
+            var explained = eg ? eg.explainBlockingError(lastStepErr, { area: "automix", mixdepth: current.mixdepth }) : null;
+            out.text += " Last note: " + (explained ? explained.explanation : lastStepErr);
+          }
+        } else {
+          out.badge = "Waiting for next scheduled round";
+          out.stage = 0;
+          out.text = "The next round starts after its scheduled wait" +
+            (info.waitSeconds ? " (wait after this step: about " + formatDuration(info.waitSeconds) + ")" : "") +
+            ". Randomized waits make the schedule look less regular.";
+        }
       } else {
         out.badge = "CoinJoin round in progress";
         out.stage = 1;
@@ -603,8 +665,25 @@
           '" aria-valuenow="' + esc(doneRounds) + '" aria-label="Auto-Mix rounds completed">' +
           '<span class="automix-progress-fill" style="width:' + pct + '%"></span></div>'
         : "") +
+      (opts.refreshResume
+        ? '<div class="automix-refresh-resume" id="tumbler-refresh-resume" role="status">' +
+          "<p><strong>Waiting for confirmations (" + esc(opts.refreshResume.confirmations || 0) +
+          " of " + esc(opts.refreshResume.required || 5) + "), Auto-Mix will continue.</strong></p>" +
+          '<button type="button" class="secondary compact" id="btn-tumbler-cancel-resume" data-tumbler-action="cancel-refresh-resume">Cancel</button>' +
+          "</div>"
+        : "") +
       (info.state === "failed" && plan && plan.error
-        ? '<p class="automix-hero-error" role="alert">' + esc(plan.error) + "</p>" : "") +
+        ? (function () {
+            var eg2 = getErrorGuide();
+            var hPhases = plan && Array.isArray(plan.phases) ? plan.phases : [];
+            var hIdx = Number(plan && plan.current_phase) || 0;
+            var failedPhase = hPhases[hIdx] || hPhases.find(function (ph) { return ph && ph.status === "failed"; }) || null;
+            var failMd = failedPhase && failedPhase.mixdepth != null ? failedPhase.mixdepth : 0;
+            return eg2 && eg2.renderBlockingErrorHtml
+              ? eg2.renderBlockingErrorHtml(plan.error, { area: "automix", mixdepth: failMd })
+              : '<p class="automix-hero-error" role="alert">' + esc(plan.error) + "</p>";
+          })()
+        : "") +
       "</div></div>";
     return { html: html, state: info.state, round: info.round, totalRounds: info.totalRounds };
   }
@@ -795,18 +874,22 @@
     if (mode === "expert") {
       html += '<div class="technical-details technical-details-open tumbler-technical" id="tumbler-technical-details">' +
         "<p><strong>Technical &amp; schedule details</strong></p>" +
-        renderPhases(plan, mode) + "</div>";
+        renderPhases(plan, mode, opts) + "</div>";
     } else {
       html += '<details class="technical-details tumbler-technical tumbler-phase-details" id="tumbler-technical-details">' +
         "<summary>Technical &amp; schedule details</summary>" +
-        renderPhases(plan, mode) + "</details>";
+        renderPhases(plan, mode, opts) + "</details>";
     }
     html += '<p class="hint explorer-privacy-note">' + esc(EXPLORER_PRIVACY_NOTE) + "</p>";
     html += '<section class="automix-card automix-card-confirm" aria-label="Confirm and start">' +
       '<h3 class="automix-card-title"><span class="automix-step-num" aria-hidden="true">3</span> Confirm &amp; start</h3>';
 
     if (opts.error) {
-      html += '<p class="error" id="tumbler-start-error" role="alert">' + esc(opts.error) + "</p>";
+      var egErr = getErrorGuide();
+      var startMd = plan && Array.isArray(plan.phases) && plan.phases[0] && plan.phases[0].mixdepth != null ? plan.phases[0].mixdepth : 0;
+      html += egErr && egErr.renderBlockingErrorHtml
+        ? '<div id="tumbler-start-error">' + egErr.renderBlockingErrorHtml(opts.error, { area: "automix", mixdepth: startMd }) + "</div>"
+        : '<p class="error" id="tumbler-start-error" role="alert">' + esc(opts.error) + "</p>";
     }
     if (status === "pending") {
       html += '<label class="confirm"><input type="checkbox" id="tumbler-ack"' +
@@ -841,7 +924,13 @@
           (plan.destination_mixdepth != null ? plan.destination_mixdepth : "your wallet") + "."
         : "Your coins remain in your wallet pockets — open Coins to see exactly where each coin is.";
       html += '<p class="hint tumbler-coin-location">' + esc(where) + "</p>";
-      html += '<div class="row compact-row"><button type="button" id="btn-tumbler-delete" class="secondary">Clear finished plan</button>' +
+      html += '<div class="row compact-row">' +
+        (status === "failed"
+          ? '<button type="button" id="btn-tumbler-try-again" data-tumbler-action="try-again"' +
+            (blocked ? ' disabled aria-disabled="true"' : "") +
+            ">Try again</button>"
+          : "") +
+        '<button type="button" id="btn-tumbler-delete" class="secondary">Clear finished plan</button>' +
         '<button type="button" id="btn-tumbler-create" class="secondary"' +
         (blocked ? ' disabled aria-disabled="true" title="' + esc(blocked) + '"' : "") +
         ">Create a new plan</button></div>";

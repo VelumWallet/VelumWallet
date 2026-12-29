@@ -2606,6 +2606,19 @@ async function call(cmd, args = {}) {
 function showError(targetId, err) {
   const el = $(targetId);
   if (!el) return;
+  if (
+    window.ErrorGuide &&
+    (targetId === "mix-error" || targetId === "send-error" || targetId === "tumbler-error")
+  ) {
+    const area = targetId === "send-error" ? "send" : targetId === "tumbler-error" ? "automix" : "mix";
+    const mdEl = area === "send" ? $("send-mixdepth") : $("mix-mixdepth");
+    const mdVal = mdEl ? Number(mdEl.value) : null;
+    el.innerHTML = window.ErrorGuide.renderBlockingErrorHtml(err, {
+      area,
+      mixdepth: Number.isFinite(mdVal) ? mdVal : 0,
+    });
+    return;
+  }
   if (window.CoinsView) el.innerHTML = CoinsView.renderGuiError(err).html;
   else el.textContent = errText(err);
 }
@@ -5717,6 +5730,8 @@ function renderAutoMixRoot(error, opts) {
     destAcked: tumblerDestAcked,
     warnings: tumblerWarnings,
     planStaleSettings: tumblerPlanStaleSettings,
+    lastStepErrors: tumblerPlan && tumblerPlan.plan_id ? (tumblerLastStepErrors[tumblerPlan.plan_id] || {}) : {},
+    refreshResume: tumblerRefreshResume,
   }).html;
   bindAutoMixActions();
   bindCopyButtons(root);
@@ -5793,6 +5808,15 @@ async function refreshTumblerStatus() {
   finally { tumblerPollInFlight = false; }
   if (epochStale(epoch) || seq !== tumblerPollSeq) return tumblerPlan;
   tumblerPlan = plan || null;
+  if (tumblerPlan && tumblerPlan.plan_id && Array.isArray(tumblerPlan.phases)) {
+    if (!tumblerLastStepErrors[tumblerPlan.plan_id]) tumblerLastStepErrors[tumblerPlan.plan_id] = {};
+    tumblerPlan.phases.forEach((ph, idx) => {
+      if (ph && ph.error) {
+        const sNo = (ph.index != null ? Number(ph.index) : idx) + 1;
+        tumblerLastStepErrors[tumblerPlan.plan_id][sNo] = String(ph.error);
+      }
+    });
+  }
   if (typeof syncGlobalMixStatus === "function") syncGlobalMixStatus();
   if (tumblerPlan && tumblerPlan.status === "running" && !tumblerPlan.stale) {
     startTumblerPoll();
@@ -7614,3 +7638,261 @@ if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("dragover", (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); });
   window.addEventListener("drop", (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); });
 }
+
+
+// --- v0.5.7: Refresh coins, Auto-Mix retry/resume, blocking-error fixes, Expert log export ---
+let tumblerLastStepErrors = {};
+let tumblerRefreshResume = null;
+let tumblerRefreshResumeTimer = null;
+let refreshCoinsState = { mixdepth: 0, fromAutoMix: false, preview: null };
+
+function stopTumblerRefreshResume() {
+  tumblerRefreshResume = null;
+  if (tumblerRefreshResumeTimer) {
+    clearInterval(tumblerRefreshResumeTimer);
+    tumblerRefreshResumeTimer = null;
+  }
+  if (typeof renderAutoMixRoot === "function" && $("tumbler-root")) {
+    renderAutoMixRoot("", { inPlace: true });
+  }
+}
+
+async function pollTumblerRefreshResume() {
+  if (!tumblerRefreshResume) return;
+  const md = tumblerRefreshResume.mixdepth;
+  try {
+    if (typeof refreshCoins === "function") await refreshCoins().catch(() => {});
+    const pre = await call("podle_preflight", { mixdepth: md, amount_sats: 0 });
+    if (!tumblerRefreshResume) return;
+    tumblerRefreshResume.confirmations = pre && pre.max_confirmations != null ? pre.max_confirmations : 0;
+    tumblerRefreshResume.required = pre && pre.required_confirmations != null ? pre.required_confirmations : 5;
+    if (pre && pre.eligible) {
+      const targetMd = tumblerRefreshResume.targetMixdepth;
+      const params = tumblerRefreshResume.parameters;
+      stopTumblerRefreshResume();
+      try {
+        tumblerPlan = await call("tumbler_resume_after_refresh", {
+          target_mixdepth: targetMd,
+          parameters: params,
+        });
+        if (typeof renderAutoMixRoot === "function") renderAutoMixRoot("");
+        if (typeof startTumblerPoll === "function") startTumblerPoll();
+      } catch (resumeErr) {
+        if (typeof renderAutoMixRoot === "function") renderAutoMixRoot(errText(resumeErr));
+      }
+      return;
+    }
+    if (typeof renderAutoMixRoot === "function" && $("tumbler-root")) {
+      renderAutoMixRoot("", { inPlace: true });
+    }
+  } catch (_) {}
+}
+
+function startTumblerRefreshResume(mixdepth) {
+  stopTumblerRefreshResume();
+  const targetMd = typeof autoMixState !== "undefined" ? autoMixState.targetMixdepth : 4;
+  const params = typeof currentTumblerParameters === "function" ? currentTumblerParameters() : null;
+  tumblerRefreshResume = {
+    mixdepth: Number(mixdepth) || 0,
+    confirmations: 0,
+    required: 5,
+    targetMixdepth: targetMd,
+    parameters: params,
+  };
+  if (typeof renderAutoMixRoot === "function" && $("tumbler-root")) {
+    renderAutoMixRoot("", { inPlace: true });
+  }
+  tumblerRefreshResumeTimer = setInterval(() => {
+    pollTumblerRefreshResume().catch(() => {});
+  }, 15000);
+}
+
+function closeRefreshCoinsModal() {
+  const modal = $("refresh-coins-modal");
+  if (modal) modal.classList.add("hidden");
+  if ($("refresh-coins-password")) $("refresh-coins-password").value = "";
+  if ($("refresh-coins-error")) $("refresh-coins-error").textContent = "";
+  refreshCoinsState.preview = null;
+}
+
+async function openRefreshCoinsModal(mixdepth, fromAutoMix) {
+  const md = Number.isFinite(Number(mixdepth)) ? Number(mixdepth) : 0;
+  refreshCoinsState = { mixdepth: md, fromAutoMix: !!fromAutoMix, preview: null };
+  const modal = $("refresh-coins-modal");
+  const summary = $("refresh-coins-summary");
+  const errEl = $("refresh-coins-error");
+  const confirmBtn = $("btn-refresh-coins-confirm");
+  if (!modal || !summary) return;
+  modal.classList.remove("hidden");
+  summary.textContent = "Calculating network fee for Pocket " + md + "…";
+  if (errEl) errEl.textContent = "";
+  if (confirmBtn) confirmBtn.disabled = true;
+  try {
+    const preview = await call("preview_refresh_coins", { mixdepth: md, fee: null });
+    refreshCoinsState.preview = preview;
+    const feeSats = Number(preview.estimated_fee_sats || 0);
+    const totalSats = Number(preview.selected_total_sats || 0);
+    const receiveSats = Number(preview.estimated_recipient_sats || Math.max(0, totalSats - feeSats));
+    summary.innerHTML =
+      "<div><strong>Pocket:</strong> Pocket " + md + " (" + Number(preview.selected_utxo_count || 0) + " coin" + (Number(preview.selected_utxo_count || 0) === 1 ? "" : "s") + ")</div>" +
+      "<div><strong>Amount refreshed:</strong> " + receiveSats.toLocaleString("en-US") + " sats</div>" +
+      "<div><strong>Estimated network fee:</strong> " + feeSats.toLocaleString("en-US") + " sats</div>" +
+      (fromAutoMix ? "<div class=\"hint\">After 5 confirmations, Auto-Mix will continue on its own.</div>" : "");
+    if (!preview.check || !preview.check.allowed) {
+      const blk = preview.check && preview.check.blocks && preview.check.blocks[0]
+        ? preview.check.blocks[0].message
+        : "No confirmed spendable coins available to refresh in this pocket.";
+      if (errEl) errEl.textContent = blk;
+      if (confirmBtn) confirmBtn.disabled = true;
+    } else if (confirmBtn) {
+      confirmBtn.disabled = false;
+    }
+  } catch (e) {
+    summary.textContent = "";
+    if (errEl) errEl.textContent = errText(e);
+  }
+}
+
+async function confirmRefreshCoinsModal() {
+  const pwEl = $("refresh-coins-password");
+  const errEl = $("refresh-coins-error");
+  const confirmBtn = $("btn-refresh-coins-confirm");
+  const password = pwEl ? pwEl.value : "";
+  if (!password) {
+    if (errEl) errEl.textContent = "Enter your wallet password to confirm the refresh.";
+    return;
+  }
+  if (confirmBtn) confirmBtn.disabled = true;
+  if (errEl) errEl.textContent = "";
+  try {
+    await call("start_refresh_coins", {
+      password,
+      mixdepth: refreshCoinsState.mixdepth,
+      fee: null,
+    });
+    const md = refreshCoinsState.mixdepth;
+    const fromAutoMix = refreshCoinsState.fromAutoMix;
+    closeRefreshCoinsModal();
+    if (typeof refreshCoins === "function") await refreshCoins().catch(() => {});
+    if (fromAutoMix) {
+      startTumblerRefreshResume(md);
+    } else if ($("mix-error")) {
+      $("mix-error").innerHTML =
+        '<div class="error-guide-card" role="status"><p class="error-guide-text"><strong>Coins refreshed:</strong> Waiting for confirmations (0 of 5) before mixing.</p></div>';
+    }
+  } catch (e) {
+    if (errEl) errEl.textContent = errText(e);
+    if (confirmBtn) confirmBtn.disabled = false;
+  }
+}
+
+if ($("btn-refresh-coins-cancel")) {
+  $("btn-refresh-coins-cancel").addEventListener("click", closeRefreshCoinsModal);
+}
+if ($("btn-refresh-coins-confirm")) {
+  $("btn-refresh-coins-confirm").addEventListener("click", () => {
+    confirmRefreshCoinsModal().catch(() => {});
+  });
+}
+
+if ($("btn-open-log-folder")) {
+  $("btn-open-log-folder").addEventListener("click", async () => {
+    const status = $("diagnostics-status");
+    try {
+      const dir = await call("open_log_folder");
+      if (status) status.textContent = "Opened log folder: " + dir;
+    } catch (e) {
+      if (status) status.textContent = errText(e);
+    }
+  });
+}
+if ($("btn-export-logs")) {
+  $("btn-export-logs").addEventListener("click", async () => {
+    const status = $("diagnostics-status");
+    if (status) status.textContent = "Exporting redacted logs…";
+    try {
+      const res = await call("export_diagnostic_logs");
+      const count = Array.isArray(res.files_included) ? res.files_included.length : 0;
+      if (status) {
+        status.textContent =
+          "Saved " + count + " redacted log file" + (count === 1 ? "" : "s") +
+          " (" + Number(res.redactions_applied || 0) + " sensitive items redacted) to: " + res.zip_path;
+      }
+    } catch (e) {
+      if (status) status.textContent = errText(e);
+    }
+  });
+}
+
+document.addEventListener("click", async (ev) => {
+  const target = ev.target && ev.target.closest
+    ? ev.target.closest("[data-error-fix], [data-action='refresh-coins'], [data-tumbler-action]")
+    : null;
+  if (!target) return;
+
+  const tumblerAct = target.getAttribute("data-tumbler-action");
+  if (tumblerAct === "cancel-refresh-resume") {
+    stopTumblerRefreshResume();
+    return;
+  }
+  if (tumblerAct === "try-again") {
+    try {
+      await call("tumbler_delete_plan").catch(() => {});
+      const params = typeof currentTumblerParameters === "function" ? currentTumblerParameters() : null;
+      const targetMd = typeof autoMixState !== "undefined" ? autoMixState.targetMixdepth : 4;
+      const created = await call("tumbler_create_plan_detailed", {
+        parameters: params,
+        force: true,
+        target_mixdepth: targetMd,
+      });
+      tumblerPlan = created && created.plan ? created.plan : created;
+      if (typeof renderAutoMixRoot === "function") renderAutoMixRoot("");
+    } catch (e) {
+      if (typeof renderAutoMixRoot === "function") renderAutoMixRoot(errText(e));
+    }
+    return;
+  }
+
+  if (target.getAttribute("data-action") === "refresh-coins") {
+    const md = Number(target.getAttribute("data-mixdepth") || 0);
+    openRefreshCoinsModal(md, false);
+    return;
+  }
+
+  const fixKind = target.getAttribute("data-error-fix");
+  if (!fixKind) return;
+  const area = target.getAttribute("data-error-area") || "mix";
+  const mdAttr = target.getAttribute("data-mixdepth");
+  const md = mdAttr != null && mdAttr !== "" ? Number(mdAttr) : 0;
+
+  if (fixKind === "refresh-coins") {
+    openRefreshCoinsModal(md, area === "automix");
+  } else if (fixKind === "wait-confirmations") {
+    if (typeof refreshCoins === "function") await refreshCoins().catch(() => {});
+  } else if (fixKind === "fewer-makers") {
+    const mkInput = $("mix-counterparties") || $("settings-makers-custom");
+    if (mkInput) {
+      const cur = Number(mkInput.value) || 4;
+      mkInput.value = String(Math.max(2, cur - 1));
+      mkInput.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  } else if (fixKind === "reconnect") {
+    if (typeof ensureBackendsRunning === "function") await ensureBackendsRunning().catch(() => {});
+    else await call("backend_status").catch(() => {});
+  } else if (fixKind === "try-again") {
+    try {
+      await call("tumbler_delete_plan").catch(() => {});
+      const params = typeof currentTumblerParameters === "function" ? currentTumblerParameters() : null;
+      const targetMd = typeof autoMixState !== "undefined" ? autoMixState.targetMixdepth : 4;
+      const created = await call("tumbler_create_plan_detailed", {
+        parameters: params,
+        force: true,
+        target_mixdepth: targetMd,
+      });
+      tumblerPlan = created && created.plan ? created.plan : created;
+      if (typeof renderAutoMixRoot === "function") renderAutoMixRoot("");
+    } catch (e) {
+      if (typeof renderAutoMixRoot === "function") renderAutoMixRoot(errText(e));
+    }
+  }
+});

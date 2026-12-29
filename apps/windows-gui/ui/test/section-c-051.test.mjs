@@ -202,10 +202,10 @@ test("hide balance persists, masks pockets/activity/history, drops data-sats", (
   assert.doesNotMatch(act.html, /data-amount-sats/);
 });
 
-test("clearnet confirmation for brand and explorer; version 0.5.6", () => {
+test("clearnet confirmation for brand and explorer; version 0.5.7", () => {
   assert.match(appJs, /confirmClearnet/);
   assert.match(appJs, /outside Tor \(clearnet\)/);
-  assert.match(indexHtml, /0\.5\.6/);
+  assert.match(indexHtml, /0\.5\.7/);
   assert.doesNotMatch(indexHtml + appJs, /0\.5\.0/);
 });
 

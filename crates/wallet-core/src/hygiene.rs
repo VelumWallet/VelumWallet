@@ -694,6 +694,81 @@ pub fn check_destination_location_with_coins(
     Ok(None)
 }
 
+/// Narrow exception to the same-pocket block used exclusively by the
+/// one-click "Refresh coins" flow (PoDLE commitment reset).
+///
+/// Requires `destination` to be a fresh receive (non-change) address in the
+/// **exact same** privacy pocket `source`. Cross-pocket, change, reused, and
+/// external destinations are all rejected.
+pub fn check_refresh_destination_location(
+    wallet: &UnlockedWallet,
+    source: Mixdepth,
+    destination: &str,
+    coins: &[crate::addresses::ClassifiedCoin],
+) -> Result<Option<AddressLocation>> {
+    let subjects = vec![destination.to_string()];
+    let loc = if let Some(l) = locate_address_wide(wallet, destination, DESTINATION_LOCATE_GAP)? {
+        l
+    } else if let Some(c) = coins.iter().find(|c| {
+        c.coin.address == destination
+            && c.coin.mixdepth < wallet.mixdepth_count
+            && !c.coin.locktime.as_ref().is_some_and(|l| !l.is_empty())
+    }) {
+        AddressLocation {
+            mixdepth: c.coin.mixdepth,
+            change: c.change,
+            index: c.index,
+        }
+    } else {
+        return Err(HygieneWarning::block(
+            HygieneCode::DestinationNotSeparated,
+            "Blocked: Refresh coins can only send to a fresh receive address in the same pocket.",
+            vec![source.0],
+        )
+        .with_subjects(subjects)
+        .into_error());
+    };
+    if loc.change {
+        return Err(HygieneWarning::block(
+            HygieneCode::DestinationNotSeparated,
+            "Blocked: Refresh coins destination cannot be a change address.",
+            vec![loc.mixdepth],
+        )
+        .with_subjects(subjects)
+        .into_error());
+    }
+    if loc.mixdepth != source.0 {
+        return Err(HygieneWarning::block(
+            HygieneCode::DestinationNotSeparated,
+            format!(
+                "Blocked: Refresh coins must stay inside Pocket {} (cannot send to Pocket {}).",
+                source.0, loc.mixdepth
+            ),
+            vec![source.0, loc.mixdepth],
+        )
+        .with_subjects(subjects)
+        .into_error());
+    }
+    let next = wallet
+        .next_receive_index
+        .get(loc.mixdepth as usize)
+        .copied()
+        .unwrap_or(0);
+    if loc.index < next {
+        return Err(HygieneWarning::block(
+            HygieneCode::AddressReuse,
+            format!(
+                "Blocked: Refresh coins destination in Pocket {} was already used.",
+                source.0
+            ),
+            vec![source.0],
+        )
+        .with_subjects(subjects)
+        .into_error());
+    }
+    Ok(Some(loc))
+}
+
 fn check_own_destination_location(
     wallet: &UnlockedWallet,
     source: Mixdepth,
@@ -1282,4 +1357,63 @@ mod tests {
         assert!(!check.allowed);
         assert_eq!(check.total_sats, 1_000);
     }
+
+    #[test]
+    fn refresh_destination_allows_fresh_same_pocket_and_blocks_others() {
+        let dir = tempfile::tempdir().unwrap();
+        let w = UnlockedWallet::recover(
+            &dir.path().join("w.enc"),
+            "Correct-Horse-Test-Pass-99!",
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+            bitcoin::Network::Signet,
+            5,
+        )
+        .unwrap();
+        let same_fresh = crate::derivation::derive_address(
+            &w.seed(),
+            w.network,
+            w.address_type,
+            Mixdepth(0),
+            false,
+            0,
+        )
+        .unwrap();
+        let other_pocket = crate::derivation::derive_address(
+            &w.seed(),
+            w.network,
+            w.address_type,
+            Mixdepth(1),
+            false,
+            0,
+        )
+        .unwrap();
+        let change_addr = crate::derivation::derive_address(
+            &w.seed(),
+            w.network,
+            w.address_type,
+            Mixdepth(0),
+            true,
+            0,
+        )
+        .unwrap();
+
+        assert!(check_destination_location_with_coins(&w, Mixdepth(0), &same_fresh, &[]).is_err());
+
+        let loc = check_refresh_destination_location(&w, Mixdepth(0), &same_fresh, &[])
+            .unwrap()
+            .unwrap();
+        assert_eq!(loc.mixdepth, 0);
+        assert!(!loc.change);
+
+        assert!(check_refresh_destination_location(&w, Mixdepth(0), &other_pocket, &[]).is_err());
+        assert!(check_refresh_destination_location(&w, Mixdepth(0), &change_addr, &[]).is_err());
+        assert!(check_refresh_destination_location(
+            &w,
+            Mixdepth(0),
+            "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+            &[]
+        )
+        .is_err());
+    }
+
 }

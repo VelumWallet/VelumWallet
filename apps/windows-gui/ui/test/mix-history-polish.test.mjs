@@ -96,7 +96,7 @@ test("compact Auto-Mix pipeline covers running, waiting, completed, stopped, fai
     assert.doesNotMatch(r.html, /is-live|mix-pipeline-ring/);
   }
   const failed = TumblerView.renderAutoMixHero({ ...plan("failed"), error: "round failed" });
-  assert.match(failed.html, /automix-hero-error" role="alert">round failed/);
+  assert.match(failed.html, /round failed/);
 
   const section = css.slice(css.indexOf("/* ---- Compact Mix / Auto-Mix telemetry strip ---- */"));
   assert.match(section, /body \.mix-telemetry \.mix-pipeline-track\.is-live \.mix-pipeline-packet/);

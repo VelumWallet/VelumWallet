@@ -264,9 +264,9 @@ class ManifestAndConfigTests(unittest.TestCase):
         self.assertIn('bare_pubkey_policy = "strict"', repin)
 
     def test_version_bumped(self):
-        self.assertIn('version = "0.5.6"', _read(ROOT / "Cargo.toml"))
+        self.assertIn('version = "0.5.7"', _read(ROOT / "Cargo.toml"))
         self.assertIn(
-            '"version": "0.5.6"',
+            '"version": "0.5.7"',
             _read(ROOT / "apps/windows-gui/src-tauri/tauri.conf.json"),
         )
 

@@ -4,20 +4,20 @@
 
 Velum Wallet is a free, open-source, non-commercial privacy-focused Bitcoin desktop wallet for Windows. It combines native **JoinMarket** CoinJoin privacy, a **Neutrino (BIP 157/158)** light client, and bundled **Tor** routing in a beginner-friendly interface — with no full node required, no coordinator server, and **zero Velum operator fees**. It is general-purpose software for protecting ordinary financial privacy and improving Bitcoin fungibility.
 
-> **Beta Release:** Velum Wallet `v0.5.6` is a **beta release** under active development, and we are continuously working on improvements and updates. Please back up your seed phrase and verify the backup, and start with **Signet** or small amounts on Mainnet. Found a bug or have feedback? Please report it on [GitHub Issues](https://github.com/VelumWallet/VelumWallet/issues).
+> **Beta Release:** Velum Wallet `v0.5.7` is a **beta release** under active development, and we are continuously working on improvements and updates. Please back up your seed phrase and verify the backup, and start with **Signet** or small amounts on Mainnet. Found a bug or have feedback? Please report it on [GitHub Issues](https://github.com/VelumWallet/VelumWallet/issues).
 
 [Core Architecture](#core-architecture--bundled-components) · [Key Features](#key-features) · [Seed Recovery & Moving to Another Wallet](#seed-recovery--moving-to-another-wallet) · [Troubleshooting & Common Errors](#troubleshooting--common-errors) · [Verify Downloads](#verify-gpg-signature--sha-256-checksum) · [Build from Source](#build-from-source)
 
 - **Website & Visual Manual:** [velumwallet.com](https://velumwallet.com)
-- **Latest Release:** [`v0.5.6 (Beta)` on GitHub Releases](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.6)
-- **Release Paper:** [Release Paper v0.5.6 (Beta)](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.6)
-- **Release Notes:** [Release Notes v0.5.6 (Beta)](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.6)
+- **Latest Release:** [`v0.5.7 (Beta)` on GitHub Releases](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.7)
+- **Release Paper:** [Release Paper v0.5.7 (Beta)](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.7)
+- **Release Notes:** [Release Notes v0.5.7 (Beta)](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.7)
 - **PGP Release Key:** [KEYS.asc](KEYS.asc) (`DD38 3549 DAFA 76D6 8270 16A2 652B 2625 62C9 FDCF`, Key ID `652B262562C9FDCF`)
 
 > **Independent Project & Official Channels:**
 > Velum Wallet is an independent, non-commercial, open-source Bitcoin-only desktop wallet. It has no exchange, no token, no cloud custody, no mobile app, and no affiliation with any similarly named wallet, exchange, or service. Only trust official links on [velumwallet.com](https://velumwallet.com), our verified Nostr identity (`_@velumwallet.com`), and releases signed with GPG key `652B262562C9FDCF`.
 
-![Velum Wallet 0.5.6 Overview](docs/media/overview.png)
+![Velum Wallet 0.5.7 Overview](docs/media/overview.png)
 
 ---
 
@@ -142,6 +142,14 @@ To keep using Velum on a new computer or after reinstalling, choose **Recover fr
 
 ---
 
+## What's New in v0.5.7 (Beta)
+
+- **One-click Refresh coins:** When coins run out of JoinMarket CoinJoin (PoDLE) attempts, Velum detects it before mixing and shows a calm **Refresh coins** button right where you are (Mix, Auto-Mix, or Coins). Before you confirm, it shows the estimated Bitcoin network fee, explains why the refresh is needed, and notes that it links those coins together (a Mix would spend them together anyway). Nothing is spent until you confirm with your password.
+- **Auto-Mix resumes after Refresh:** If you start Refresh coins from the Auto-Mix screen, Velum shows *"Waiting for confirmations (x of 5), Auto-Mix will continue"* (with a Cancel button) and resumes Auto-Mix on its own once 5 confirmations arrive.
+- **Calm Auto-Mix retry status & Try again:** Both Easy and Expert Mode now show live retry attempts (*"Retrying (attempt N of 4)"*, backoff time, *"No funds moved"*, and the previous attempt's plain-language reason). The schedule table column is now clearly labeled **Wait after this step**, and failed plans offer a one-click **Try again** button.
+- **Plain-language error fixes:** Blocking errors in Mix, Auto-Mix, and Send explain what happened in one calm sentence with a one-click fix where possible, keeping raw error text tucked under **Technical details**.
+- **Expert Mode log export:** **Settings → Diagnostics & Bug Reports** (Expert Mode) adds **Open log folder** and **Export logs for bug report**, exporting a redacted ZIP (addresses, txids, onion hosts, non-local IPs, and user paths removed; never includes wallets, seeds, commitment history, or auth tokens).
+
 ## Troubleshooting & Common Errors
 
 See [Troubleshooting & Common Errors in the User Manual](docs/USER_MANUAL.md#troubleshooting--common-errors) or the [website Q&A](https://velumwallet.com/faq.html#errors) for causes and step-by-step fixes.
@@ -164,7 +172,7 @@ Always verify both the PGP signature and the SHA-256 checksum before running the
 - **Fingerprint:** `DD38 3549 DAFA 76D6 8270 16A2 652B 2625 62C9 FDCF`
 - **Key ID:** `652B262562C9FDCF`
 
-Download `VelumWallet-0.5.6-x64-setup.exe` (`347,507,244` bytes, SHA-256 `d74f7966d69893cf9c40fd0b774c2c3650da143e46b1ff6db0ec2f10f275bcc1`), `SHA256SUMS.txt`, `SHA256SUMS.txt.asc`, and `velum-release-signing-key.asc` from the [GitHub Releases page](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.6) into the same folder. The signing key is also in this repository as [KEYS.asc](KEYS.asc).
+Download `VelumWallet-0.5.7-x64-setup.exe` (`347,552,279` bytes, SHA-256 `c0527070e7ff2353520b18f30ffc84f10039822c688609f52a207e251ea783f9`), `VelumWallet-0.5.7-x64-setup.exe.asc`, `SHA256SUMS.txt`, `SHA256SUMS.txt.asc`, and `velum-release-signing-key.asc` from the [GitHub Releases page](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.7) into the same folder. The signing key is also in this repository as [KEYS.asc](KEYS.asc).
 
 ### Windows (PowerShell)
 
@@ -179,7 +187,7 @@ gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
 # Expected: Good signature from "Velum Wallet Release Signing <releases@velumwallet.com>"
 
 # 3. Verify the installer SHA-256 hash matches SHA256SUMS.txt
-(Get-FileHash .\VelumWallet-0.5.6-x64-setup.exe -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\VelumWallet-0.5.7-x64-setup.exe -Algorithm SHA256).Hash.ToLower()
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -225,8 +233,8 @@ See [docs/WINDOWS_INSTALLER.md](docs/WINDOWS_INSTALLER.md) and [docs/ARCHITECTUR
 
 ## Documentation
 
-- [Release Paper v0.5.6 (Beta)](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.6) — Architecture, JoinMarket privacy model, threat model & non-goals, Maker economics, and Signet verification evidence
-- [Release Notes v0.5.6 (Beta)](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.6) — Artifacts, checksums, highlights, and upgrade notes
+- [Release Paper v0.5.7 (Beta)](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.7) — Architecture, JoinMarket privacy model, threat model & non-goals, Maker economics, and Signet verification evidence
+- [Release Notes v0.5.7 (Beta)](https://github.com/VelumWallet/VelumWallet/releases/tag/v0.5.7) — Artifacts, checksums, highlights, and upgrade notes
 - [User Manual](docs/USER_MANUAL.md) — Full step-by-step guide
 - [Seed Recovery & Moving to Another Wallet](docs/USER_MANUAL.md#seed-recovery--moving-to-another-wallet) — Move funds to a new wallet or import your seed
 - [Troubleshooting & Common Errors](docs/USER_MANUAL.md#troubleshooting--common-errors) — Causes and fixes for common messages

@@ -186,7 +186,7 @@ test("Auto-Mix hero mirrors the flow states with error text", () => {
   const failed = TumblerView.renderAutoMixHero(
     { status: "failed", error: "round <b>failed</b>", phases: [] });
   assert.match(failed.html, /data-automix-state="failed"/);
-  assert.match(failed.html, /automix-hero-error" role="alert">round &lt;b&gt;failed&lt;\/b&gt;/);
+  assert.match(failed.html, /round &lt;b&gt;failed&lt;\/b&gt;/);
 });
 
 test("styles.css carries Mix reduced-motion and state rules", () => {
@@ -213,8 +213,8 @@ const plan = (over = {}) => ({
 test("schedule renders aligned table with columns, routes and badges", () => {
   const html = TumblerView.renderPhases(plan(), "easy");
   assert.match(html, /<table class="tumbler-schedule">/);
-  for (const col of ["Step #", "Pocket", "Makers", "Destination", "Planned wait", "Status"]) {
-    assert.match(html, new RegExp('<th scope="col">' + col.replace("#", "#") + "</th>"), col);
+  for (const col of ["Step #", "Pocket", "Makers", "Destination", "Wait after this step", "Status"]) {
+    assert.match(html, new RegExp('<th scope="col"[^>]*>' + col.replace("#", "#") + "</th>"), col);
   }
   assert.match(html, /Pocket 0 → 1/); // next taker source
   assert.match(html, /Maker session · Pocket 1/);

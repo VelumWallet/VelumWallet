@@ -554,6 +554,7 @@ struct SendSnapshot {
     fee_choice: Option<SendFeeChoice>,
     coin_version: u64,
     created: Instant,
+    allow_same_pocket_refresh: bool,
 }
 
 #[derive(Clone)]
@@ -3213,9 +3214,73 @@ impl GuiSession {
         })
     }
 
-    /// Coins of the last sync, grouped by mixdepth.
+    fn jm_data_dir_best_effort(&self) -> PathBuf {
+        if let Ok(sync) = self.sync.try_lock() {
+            if let Some(d) = sync.jm.config().data_dir.clone() {
+                return d;
+            }
+        }
+        jm_data_dir()
+    }
+
+    /// Coins of the last sync, grouped by mixdepth (annotated with remaining PoDLE mix attempts).
     pub fn list_coins(&self) -> Result<CoinListView, GuiError> {
-        self.with_unlocked(|u| Ok(build_coin_list(&u.wallet, &u.coins, u.synced)))
+        let data_dir = self.jm_data_dir_best_effort();
+        let used = crate::podle::load_used_commitments(&data_dir);
+        self.with_unlocked(|u| {
+            let attempts = used.as_ref().map(|set| {
+                crate::podle::remaining_attempts_by_utxo(
+                    &u.wallet,
+                    &u.coins,
+                    set,
+                    crate::podle::DEFAULT_PODLE_MAX_RETRIES,
+                )
+            });
+            Ok(crate::gui_api::build_coin_list_with_podle(
+                &u.wallet,
+                &u.coins,
+                u.synced,
+                attempts.as_ref(),
+            ))
+        })
+    }
+
+    /// Check PoDLE eligibility (confirmations, 20% size rule, remaining attempts)
+    /// for a pocket before Mix or Auto-Mix.
+    pub fn podle_preflight(
+        &self,
+        mixdepth: u32,
+        amount_sats: u64,
+    ) -> Result<crate::podle::PodlePocketPreflight, GuiError> {
+        let data_dir = self.jm_data_dir_best_effort();
+        let used = crate::podle::load_used_commitments(&data_dir);
+        self.with_unlocked(|u| {
+            let usable = self.coins_excluding_pending_unknown(&u.name, &u.coins);
+            Ok(crate::podle::check_pocket_podle_eligibility(
+                &u.wallet,
+                &usable,
+                used.as_ref(),
+                mixdepth,
+                amount_sats,
+            ))
+        })
+    }
+
+    /// Primary JoinMarket log folder (`<jm_data_dir>/proc-logs`).
+    pub fn log_folder_path(&self) -> PathBuf {
+        let dir = crate::diagnostics::log_folder_path(&self.jm_data_dir_best_effort());
+        let _ = std::fs::create_dir_all(&dir);
+        dir
+    }
+
+    /// Export redacted daemon logs and Auto-Mix schedules into a ZIP archive.
+    pub fn export_diagnostic_logs(&self) -> Result<crate::diagnostics::ExportLogsResult, GuiError> {
+        let data_dir = self.jm_data_dir_best_effort();
+        let ts = crate::scan_window::now_unix_seconds();
+        let out_dir = data_dir.join("diagnostics");
+        let zip_path = out_dir.join(format!("velum-logs-{ts}.zip"));
+        crate::diagnostics::export_redacted_logs_zip(&data_dir, None, &zip_path)
+            .map_err(GuiError::from)
     }
 
     /// Read decrypted per-wallet coin labels for the currently unlocked wallet.
@@ -5889,11 +5954,89 @@ impl GuiSession {
                 fee_choice,
                 coin_version: self.coin_version.load(Ordering::SeqCst),
                 created: Instant::now(),
+                allow_same_pocket_refresh: false,
             });
         }
         // Always return the structured preview; UI disables Confirm when
         // check.allowed is false. Callers that want a hard error can inspect blocks.
         Ok(preview)
+    }
+
+    /// Preview a one-click "Refresh coins" same-pocket sweep for `mixdepth`.
+    ///
+    /// Sweeps confirmed spendable coins in `mixdepth` to a fresh receive address
+    /// in the same pocket so they receive fresh PoDLE mix attempts after 5
+    /// confirmations. Normal sends still block same-pocket destinations.
+    pub async fn preview_refresh_coins(
+        &self,
+        mixdepth: u32,
+        fee_choice: Option<SendFeeChoice>,
+    ) -> Result<SendPreview, GuiError> {
+        self.touch_activity();
+        let (preview, wallet_name, resolved_utxo_ids) = self.with_unlocked(|u| {
+            let usable = self.coins_excluding_pending_unknown(&u.name, &u.coins);
+            let addr_info = crate::gui_api::current_receive_address(&u.wallet, mixdepth, &u.coins)?;
+            let preview = crate::send::preview_refresh_coins_selection(
+                &u.wallet,
+                &usable,
+                &addr_info.address,
+                mixdepth,
+                fee_choice.as_ref(),
+            )?;
+            let resolved = preview.selected_utxo_ids.clone();
+            Ok((preview, u.name.clone(), resolved))
+        })?;
+        if let Ok(mut g) = self.previews.lock() {
+            g.send = Some(SendSnapshot {
+                wallet_name,
+                destination: preview.destination.clone(),
+                amount_sats: 0,
+                mixdepth,
+                requested_utxo_ids: Some(resolved_utxo_ids.clone()),
+                resolved_utxo_ids,
+                mode: "expert".into(),
+                selected_total_sats: preview.selected_total_sats,
+                selected_utxo_count: preview.selected_utxo_count,
+                requires_privacy_ack: preview.requires_privacy_ack,
+                sweep: true,
+                preview_binding: preview.preview_binding.clone(),
+                fee_choice,
+                coin_version: self.coin_version.load(Ordering::SeqCst),
+                created: Instant::now(),
+                allow_same_pocket_refresh: true,
+            });
+        }
+        Ok(preview)
+    }
+
+    /// Confirm and broadcast a previously previewed "Refresh coins" sweep.
+    pub async fn start_refresh_coins(
+        &self,
+        password: &str,
+        mixdepth: u32,
+        fee_choice: Option<SendFeeChoice>,
+    ) -> Result<SendBroadcastResult, GuiError> {
+        let (destination, utxo_ids) = {
+            let g = self.previews.lock().map_err(|_| internal())?;
+            match &g.send {
+                Some(s) if s.allow_same_pocket_refresh && s.mixdepth == mixdepth => {
+                    (s.destination.clone(), s.requested_utxo_ids.clone())
+                }
+                _ => return Err(preview_required("coin refresh")),
+            }
+        };
+        self.start_send_inner(
+            password,
+            &destination,
+            0,
+            mixdepth,
+            utxo_ids,
+            Some("expert"),
+            true,
+            fee_choice,
+            true,
+        )
+        .await
     }
 
     /// Broadcast a direct payment via JoinMarket `taker/direct-send`.
@@ -5939,6 +6082,33 @@ impl GuiSession {
         privacy_ack: bool,
         fee_choice: Option<SendFeeChoice>,
     ) -> Result<SendBroadcastResult, GuiError> {
+        self.start_send_inner(
+            password,
+            destination,
+            amount_sats,
+            mixdepth,
+            utxo_ids,
+            mode,
+            privacy_ack,
+            fee_choice,
+            false,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn start_send_inner(
+        &self,
+        password: &str,
+        destination: &str,
+        amount_sats: u64,
+        mixdepth: u32,
+        utxo_ids: Option<Vec<String>>,
+        mode: Option<&str>,
+        privacy_ack: bool,
+        fee_choice: Option<SendFeeChoice>,
+        allow_same_pocket_refresh: bool,
+    ) -> Result<SendBroadcastResult, GuiError> {
         check_password(password)?;
         let destination = validate_destination(destination)?.to_string();
         let utxo_ids = match utxo_ids {
@@ -5967,6 +6137,7 @@ impl GuiSession {
                     && s.requested_utxo_ids == utxo_ids
                     && s.mode == mode_str
                     && s.fee_choice == fee_choice
+                    && s.allow_same_pocket_refresh == allow_same_pocket_refresh
                     && s.coin_version == self.coin_version.load(Ordering::SeqCst)
                     && s.created.elapsed() <= PREVIEW_TTL =>
             {
@@ -5989,17 +6160,27 @@ impl GuiSession {
         let preview = self.with_unlocked(|u| {
             let usable = self.coins_excluding_pending_unknown(&u.name, &u.coins);
             let explicit_sweep = amount_sats == 0;
-            let preview = preview_send_selection_explicit_with_fee(
-                &u.wallet,
-                &usable,
-                &destination,
-                if explicit_sweep { None } else { Some(amount_sats) },
-                explicit_sweep,
-                mixdepth,
-                utxo_ids.as_deref(),
-                mode,
-                fee_choice.as_ref(),
-            )?;
+            let preview = if allow_same_pocket_refresh {
+                crate::send::preview_refresh_coins_selection(
+                    &u.wallet,
+                    &usable,
+                    &destination,
+                    mixdepth,
+                    fee_choice.as_ref(),
+                )?
+            } else {
+                preview_send_selection_explicit_with_fee(
+                    &u.wallet,
+                    &usable,
+                    &destination,
+                    if explicit_sweep { None } else { Some(amount_sats) },
+                    explicit_sweep,
+                    mixdepth,
+                    utxo_ids.as_deref(),
+                    mode,
+                    fee_choice.as_ref(),
+                )?
+            };
             if !preview.fee_matches(fee_choice.as_ref()) {
                 return Err(preview_required("payment"));
             }
@@ -8268,6 +8449,40 @@ impl GuiSession {
                     "Auto-Mix destination changed since this plan was created; discard the plan and create a new one.",
                 ));
             }
+            // Preflight the starting taker phase for PoDLE exhaustion so Auto-Mix
+            // fails fast with a plain Refresh-coins fix instead of burning 30/60/90 min retries.
+            if let Some(first_taker) = current
+                .phases
+                .iter()
+                .find(|p| p.kind == "taker_coinjoin" && p.mixdepth.is_some())
+            {
+                let start_md = first_taker.mixdepth.unwrap_or(0);
+                let start_amt = first_taker.amount.unwrap_or(0);
+                let used = crate::podle::load_used_commitments(&data_dir);
+                if let Ok(preflight) = self.with_unlocked(|u| {
+                    let usable = self.coins_excluding_pending_unknown(&u.name, &u.coins);
+                    Ok(crate::podle::check_pocket_podle_eligibility(
+                        &u.wallet,
+                        &usable,
+                        used.as_ref(),
+                        start_md,
+                        start_amt,
+                    ))
+                }) {
+                    if !preflight.eligible
+                        && preflight.reason == Some(crate::podle::PodleBlockReason::AttemptsExhausted)
+                    {
+                        let mut err = GuiError::new(
+                            GuiErrorKind::Hygiene,
+                            format!(
+                                "Pocket {start_md} coins have used all mix attempts and need a quick refresh before Auto-Mix can start."
+                            ),
+                        );
+                        err.code = "PODLE_EXHAUSTED".into();
+                        return Err(err);
+                    }
+                }
+            }
         }
         if self.lock_generation.load(Ordering::SeqCst) != generation
             || !self.gui_unlocked_is(&local_name)
@@ -8391,6 +8606,85 @@ impl GuiSession {
                 Ok(None)
             }
         }
+    }
+
+    /// Resume Auto-Mix after a user-confirmed "Refresh coins" reaches 5 confirmations.
+    ///
+    /// Uses the existing unlocked JoinMarket session token (never requires storing
+    /// a password in the UI). Deletes any failed plan, creates a fresh plan for the
+    /// remaining funded pockets, and starts it immediately.
+    pub async fn tumbler_resume_after_refresh(
+        &self,
+        target_mixdepth: Option<u32>,
+        parameters: Option<TumblerParameters>,
+    ) -> Result<TumblerPlanView, GuiError> {
+        self.touch_activity();
+        self.tumbler_backend_guards("Auto-Mix").await?;
+        let (client, token, walletname, local_name, _dest_md) = self.tumbler_auth(false).await?;
+        // Remove any prior terminal plan before creating the continuation plan.
+        if let Ok(Some(existing)) = self
+            .call_jm_with_refresh(&client, &walletname, &token, |c, w, t| async move {
+                c.tumbler_status(w, &t).await
+            })
+            .await
+        {
+            if existing.is_running() {
+                return Ok(existing);
+            }
+            let _ = self
+                .call_jm_with_refresh(&client, &walletname, &token, |c, w, t| async move {
+                    c.tumbler_delete_plan(w, &t).await
+                })
+                .await;
+        }
+        let created = self
+            .tumbler_create_plan_detailed(parameters.clone(), true, target_mixdepth)
+            .await?
+            .plan;
+        // Verify PoDLE preflight on the new plan's starting pocket before launching.
+        let data_dir = self.jm_data_dir_best_effort();
+        if let Some(first_taker) = created
+            .phases
+            .iter()
+            .find(|p| p.kind == "taker_coinjoin" && p.mixdepth.is_some())
+        {
+            let start_md = first_taker.mixdepth.unwrap_or(0);
+            let start_amt = first_taker.amount.unwrap_or(0);
+            let used = crate::podle::load_used_commitments(&data_dir);
+            let preflight = self.with_unlocked(|u| {
+                let usable = self.coins_excluding_pending_unknown(&u.name, &u.coins);
+                Ok(crate::podle::check_pocket_podle_eligibility(
+                    &u.wallet,
+                    &usable,
+                    used.as_ref(),
+                    start_md,
+                    start_amt,
+                ))
+            })?;
+            if !preflight.eligible {
+                return Err(GuiError::invalid(
+                    preflight
+                        .summary
+                        .unwrap_or_else(|| "Coins are not ready to mix yet.".to_string()),
+                ));
+            }
+        }
+        self.call_jm_with_refresh(&client, &walletname, &token, |c, w, t| async move {
+            c.tumbler_start(w, &t).await
+        })
+        .await
+        .map_err(tumbler_error)?;
+        self.set_tumbler_running(Some(&local_name));
+        let mut plan = self
+            .call_jm_with_refresh(&client, &walletname, &token, |c, w, t| async move {
+                c.tumbler_status(w, &t).await
+            })
+            .await
+            .map_err(tumbler_error)?
+            .unwrap_or(created);
+        plan.refresh_derived();
+        self.cache_tumbler_plan(&local_name, Some(&plan));
+        Ok(plan)
     }
 
     /// Stop Auto-Mix (cooperative) and return the plan as the daemon

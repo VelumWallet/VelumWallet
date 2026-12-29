@@ -985,6 +985,14 @@
           if (c.address_reused) flags.push("reused address");
           if (isChangeChain(c)) flags.push("leftover");
           if (conf === 0) flags.push("Unconfirmed");
+          if (mode === "expert" && !c.is_fidelity_bond && c.podle_attempts_remaining != null) {
+            const pMax = c.podle_attempts_max || 3;
+            flags.push(
+              c.podle_attempts_remaining === 0
+                ? "0 of " + pMax + " mix attempts left (needs refresh)"
+                : c.podle_attempts_remaining + " of " + pMax + " mix attempts left"
+            );
+          }
           let detail =
             '<tr class="coin-detail-row"><td colspan="' + esc(colCount) + '">' +
             '<details class="coin-details"><summary>Details</summary>' +
@@ -2001,6 +2009,14 @@
           '</div>' +
           '<div class="coins-status-cell" data-action="toggle-coin-drawer" data-utxo="' + esc(e.utxo) + '">' +
           '<span class="coins-status-pill ' + esc(e.priv.statusClass) + '">' + esc(e.priv.statusLabel) + '</span>' +
+          (mode === "expert" && !c.is_fidelity_bond && c.podle_attempts_remaining != null
+            ? '<span class="hint coins-podle-attempts">' + esc(c.podle_attempts_remaining) + " of " +
+              esc(c.podle_attempts_max || 3) + " mix attempts left</span>"
+            : "") +
+          (!c.is_fidelity_bond && !c.frozen && conf >= 5 && c.podle_attempts_remaining === 0
+            ? '<span class="coins-refresh-note hint">Needs a quick refresh before mixing <button type="button" class="coins-act-btn compact btn-refresh-coins" data-action="refresh-coins" data-mixdepth="' +
+              esc(String(e.mixdepth)) + '">Refresh coins</button></span>'
+            : "") +
           '</div>' +
           '<div class="coins-actions-cell">' + primaryBtn + freezeBtn + chevronBtn + '</div>' +
           '</div>';

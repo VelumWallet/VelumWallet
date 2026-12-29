@@ -22,6 +22,32 @@ pub fn coin_type(network: Network) -> u32 {
     }
 }
 
+/// Derive the 32-byte BIP-84 private key for a receive or change address.
+///
+/// Returned in `Zeroizing` memory so secret material is wiped on drop.
+/// Never log or persist the returned bytes.
+pub fn derive_private_key_bytes(
+    seed: &[u8; 64],
+    network: Network,
+    address_type: AddressType,
+    mixdepth: Mixdepth,
+    change: bool,
+    index: u32,
+) -> Result<Zeroizing<[u8; 32]>> {
+    let purpose = address_type.bip_purpose()?;
+    let secp = Secp256k1::new();
+    let master = Xpriv::new_master(network, seed).map_err(|_| Error::Derivation)?;
+    let path = DerivationPath::from(vec![
+        ChildNumber::from_hardened_idx(purpose).map_err(|_| Error::Derivation)?,
+        ChildNumber::from_hardened_idx(coin_type(network)).map_err(|_| Error::Derivation)?,
+        ChildNumber::from_hardened_idx(mixdepth.0).map_err(|_| Error::Derivation)?,
+        ChildNumber::from_normal_idx(u32::from(change)).map_err(|_| Error::Derivation)?,
+        ChildNumber::from_normal_idx(index).map_err(|_| Error::Derivation)?,
+    ]);
+    let child = master.derive_priv(&secp, &path).map_err(|_| Error::Derivation)?;
+    Ok(Zeroizing::new(child.private_key.secret_bytes()))
+}
+
 /// Derive a native SegWit (`bc1q…` on mainnet) receive or change address.
 pub fn derive_address(
     seed: &[u8; 64],

@@ -342,6 +342,16 @@ pub struct CoinRow {
     /// True when this bond is past its unlock date + BIP113 safety margin.
     #[serde(default)]
     pub bond_expired: bool,
+    /// Remaining PoDLE mix attempts for this coin (None for bonds or when history is unavailable).
+    #[serde(default)]
+    pub podle_attempts_remaining: Option<u32>,
+    /// Maximum PoDLE mix attempts per coin (default 3).
+    #[serde(default = "default_podle_attempts_max")]
+    pub podle_attempts_max: u32,
+}
+
+fn default_podle_attempts_max() -> u32 {
+    crate::podle::DEFAULT_PODLE_MAX_RETRIES
 }
 
 /// All coins of one mixdepth. Mixdepths are never merged in this view.
@@ -392,6 +402,17 @@ pub fn build_coin_list(
     wallet: &UnlockedWallet,
     coins: &[ClassifiedCoin],
     synced: bool,
+) -> CoinListView {
+    build_coin_list_with_podle(wallet, coins, synced, None)
+}
+
+/// Like [`build_coin_list`], additionally annotating each non-bond coin with
+/// its remaining PoDLE mix attempts when commitment history is available.
+pub fn build_coin_list_with_podle(
+    wallet: &UnlockedWallet,
+    coins: &[ClassifiedCoin],
+    synced: bool,
+    podle_attempts: Option<&std::collections::HashMap<String, u32>>,
 ) -> CoinListView {
     let flat: Vec<CoinRef> = coins.iter().map(|c| c.coin.clone()).collect();
     let reuse = find_reuse(&flat);
@@ -493,6 +514,12 @@ pub fn build_coin_list(
                     locktime: c.coin.locktime.clone(),
                     locktime_unix,
                     bond_expired,
+                    podle_attempts_remaining: if is_bond {
+                        None
+                    } else {
+                        podle_attempts.and_then(|m| m.get(&c.coin.utxo).copied())
+                    },
+                    podle_attempts_max: crate::podle::DEFAULT_PODLE_MAX_RETRIES,
                 }
             })
             .collect();

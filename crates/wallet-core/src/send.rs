@@ -258,6 +258,9 @@ pub struct SendPreview {
     /// another pocket: caller must allocate/persist past it at broadcast.
     #[serde(default)]
     pub own_destination: Option<AddressLocation>,
+    /// True only for the narrow one-click "Refresh coins" same-pocket sweep.
+    #[serde(default)]
+    pub allow_same_pocket_refresh: bool,
 }
 
 impl SendPreview {
@@ -896,6 +899,7 @@ pub fn preview_send_selection(
         utxo_ids,
         mode,
         None,
+        false,
     )
 }
 
@@ -921,6 +925,7 @@ pub fn preview_send_selection_explicit(
         utxo_ids,
         mode,
         None,
+        false,
     )
 }
 
@@ -951,10 +956,54 @@ pub fn preview_send_selection_explicit_with_fee(
         utxo_ids,
         mode,
         fee_choice,
+        false,
     )
 }
 
 #[allow(clippy::too_many_arguments)]
+/// Preview a one-click "Refresh coins" same-pocket sweep for `mixdepth`.
+///
+/// Sweeps all confirmed, unfrozen, non-bond coins in `mixdepth` to a fresh
+/// receive address in the **same** pocket so they receive fresh PoDLE
+/// commitments after 5 confirmations. Cross-pocket merges remain blocked.
+#[allow(clippy::too_many_arguments)]
+pub fn preview_refresh_coins_selection(
+    wallet: &UnlockedWallet,
+    coins: &[ClassifiedCoin],
+    destination: &str,
+    mixdepth: u32,
+    fee_choice: Option<&SendFeeChoice>,
+) -> Result<SendPreview> {
+    resolve_send_fee(fee_choice)?;
+    let confirmed_ids: Vec<String> = coins
+        .iter()
+        .filter(|c| {
+            c.coin.mixdepth == mixdepth
+                && !c.coin.frozen
+                && !c.coin.is_fidelity_bond()
+                && c.coin.confirmations > 0
+        })
+        .map(|c| c.coin.utxo.clone())
+        .collect();
+    let preview = preview_send_inner(
+        wallet,
+        coins,
+        destination,
+        0,
+        true,
+        mixdepth,
+        if confirmed_ids.is_empty() {
+            None
+        } else {
+            Some(confirmed_ids.as_slice())
+        },
+        SpendUiMode::Expert,
+        fee_choice,
+        true,
+    )?;
+    Ok(preview)
+}
+
 fn preview_send_inner(
     wallet: &UnlockedWallet,
     coins: &[ClassifiedCoin],
@@ -965,6 +1014,7 @@ fn preview_send_inner(
     utxo_ids: Option<&[String]>,
     mode: SpendUiMode,
     fee_choice: Option<&SendFeeChoice>,
+    allow_same_pocket_refresh: bool,
 ) -> Result<SendPreview> {
     let fee = resolve_send_fee(fee_choice)?;
     let dest = parse_send_destination(destination, wallet.network)?;
@@ -1179,7 +1229,12 @@ fn preview_send_inner(
 
     // Own-wallet destination rules; keep the location for allocation.
     let mut own_destination = None;
-    match crate::hygiene::check_destination_location_with_coins(wallet, md, &dest, coins) {
+    let dest_check = if allow_same_pocket_refresh {
+        crate::hygiene::check_refresh_destination_location(wallet, md, &dest, coins)
+    } else {
+        crate::hygiene::check_destination_location_with_coins(wallet, md, &dest, coins)
+    };
+    match dest_check {
         Ok(loc) => own_destination = loc,
         Err(Error::HygieneBlocked(w)) => {
             check.blocks.push(*w);
@@ -1285,6 +1340,7 @@ fn preview_send_inner(
         estimated_fee_sats: estimated_fee,
         fee_warning: fee.warning.clone(),
         own_destination,
+        allow_same_pocket_refresh,
     })
 }
 
@@ -1338,6 +1394,7 @@ pub fn revalidate_preview(
         Some(&preview.selected_utxo_ids),
         preview.mode,
         fee_choice.as_ref(),
+        preview.allow_same_pocket_refresh,
     )?;
     if fresh.preview_binding != preview.preview_binding
         || (fresh.requires_privacy_ack && !preview.requires_privacy_ack)

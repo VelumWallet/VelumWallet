@@ -184,7 +184,7 @@
             </svg>
           </span>
           <span class="sidebar-brand-copy">
-            <span class="sidebar-title">Velum Wallet</span><span class="sidebar-version hint">0.5.6</span>
+            <span class="sidebar-title">Velum Wallet</span><span class="sidebar-version hint">0.5.7 (Beta)</span>
           </span>
         </button>
         <nav class="sidebar-nav" role="tablist">
@@ -487,9 +487,18 @@
                 </div>
               </div>
             </section>
+            <section class="card quiet-card diagnostics-card settings-card expert-only" id="diagnostics-logs-card" data-settings-group="diagnostics">
+              <h2 class="section-title">Diagnostics &amp; Bug Reports</h2>
+              <p class="hint settings-hint">Access daemon and Auto-Mix schedule logs for troubleshooting. Exports automatically redact Bitcoin addresses, transaction IDs, onion hosts, non-local IPs, and OS user paths, and never include wallet files, seed phrases, commitment history, or auth tokens. Still review before sharing publicly.</p>
+              <div class="row settings-actions">
+                <button type="button" id="btn-open-log-folder" class="secondary">Open log folder</button>
+                <button type="button" id="btn-export-logs" class="secondary">Export logs for bug report</button>
+              </div>
+              <p id="diagnostics-status" class="hint" role="status" aria-live="polite"></p>
+            </section>
             <section class="card quiet-card about-card settings-card" id="about-velum-card" data-settings-group="about">
               <h2 class="section-title">About Velum Wallet</h2>
-              <p class="hint"><strong>Velum Wallet 0.5.6</strong> · Open-source, non-commercial Bitcoin privacy wallet (MIT License).</p>
+              <p class="hint"><strong>Velum Wallet 0.5.7 (Beta)</strong> · Open-source, non-commercial Bitcoin privacy wallet (MIT License).</p>
               <p class="about-disclaimer"><strong>Independent Project &amp; Official Channels:</strong> Velum Wallet is an independent, non-commercial, open-source Bitcoin-only desktop wallet with no exchange, no token, no cloud custody, no mobile app, and no affiliation with any similarly named wallet, exchange, or service.</p>
               <p class="about-disclaimer"><strong>Official website &amp; updates:</strong> Always download new releases from <code>https://velumwallet.com</code> and verify GPG signatures (Key ID <code>652B262562C9FDCF</code>) at <code>https://velumwallet.com/verify</code>. Velum Wallet makes zero background auto-update network requests.</p>
               <div class="row settings-actions">
@@ -507,8 +516,24 @@
     </section>
   </main>
 
+  <div id="refresh-coins-modal" class="refresh-coins-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="refresh-coins-title">
+    <div class="card refresh-coins-dialog">
+      <h2 id="refresh-coins-title" class="section-title">Refresh coins for mixing</h2>
+      <p id="refresh-coins-explain" class="hint">These coins have used up their mix attempts. Refreshing moves them to a fresh receive address in the same pocket so they can mix again after 5 confirmations.</p>
+      <div id="refresh-coins-summary" class="refresh-coins-summary"></div>
+      <p class="hint refresh-coins-privacy-note">This links these coins together on-chain (a Mix would spend them together anyway). Nothing is spent until you confirm.</p>
+      <label class="mix-field">Wallet password (used once to broadcast — not stored)
+        <input type="password" id="refresh-coins-password" autocomplete="off" spellcheck="false" />
+      </label>
+      <p id="refresh-coins-error" class="hint" role="alert"></p>
+      <div class="row compact-row">
+        <button type="button" id="btn-refresh-coins-confirm">Confirm refresh</button>
+        <button type="button" id="btn-refresh-coins-cancel" class="secondary">Cancel</button>
+      </div>
+    </div>
+  </div>
   <footer class="only-setup-chrome">
-    <p>Velum Wallet 0.5.6 · After unlock, Mix runs a JoinMarket taker CoinJoin (maker fees apply; this wallet charges 0).</p>
+    <p>Velum Wallet 0.5.7 (Beta) · After unlock, Mix runs a JoinMarket taker CoinJoin (maker fees apply; this wallet charges 0).</p>
   </footer>
   <script src="form-helpers.js"></script>
   <script src="brand-art.js"></script>
@@ -519,6 +544,7 @@
   <script src="coins-view.js"></script>
   <script src="dashboard-view.js"></script>
   <script src="orderbook-view.js"></script>
+  <script src="error-guide.js"></script>
   <script src="tumbler-view.js"></script>
   <script src="context-menu.js"></script>
   <script src="history-view.js"></script>

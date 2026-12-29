@@ -8092,6 +8092,58 @@ body.theme-light #history-root .history-table {
   .topbar-right .global-mix-status { transition: none; }
 }
 
+/* v0.5.7: Calm blocking-error guidance, Auto-Mix retry/resume, Refresh coins modal */
+.error-guide-card {
+  margin: 0.5rem 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  background: var(--surface-2, rgba(255, 255, 255, 0.03));
+}
+.error-guide-text { margin: 0 0 0.45rem 0; line-height: 1.45; }
+.error-guide-actions { margin: 0.4rem 0; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.error-tech-details { margin-top: 0.35rem; font-size: 0.85em; }
+.error-tech-raw { margin: 0.35rem 0 0 0; word-break: break-word; }
+.tumbler-status-retrying {
+  background: rgba(196, 138, 72, 0.18);
+  color: var(--accent, #d89b56);
+  border: 1px solid rgba(196, 138, 72, 0.4);
+}
+.automix-refresh-resume {
+  margin: 0.6rem 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid rgba(196, 138, 72, 0.35);
+  background: rgba(196, 138, 72, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.automix-refresh-resume p { margin: 0; }
+.coins-podle-attempts, .coins-refresh-note { display: block; font-size: 0.82em; margin-top: 0.2rem; }
+.refresh-coins-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1200;
+  padding: 1rem;
+}
+.refresh-coins-backdrop.hidden { display: none; }
+.refresh-coins-dialog { max-width: 480px; width: 100%; padding: 1.25rem; }
+.refresh-coins-summary {
+  margin: 0.6rem 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 8px;
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+  font-size: 0.92em;
+  line-height: 1.5;
+}
+
 /* =====================================================================
    
 Design style: Teal (the earlier charcoal + teal / parchment + teal look).

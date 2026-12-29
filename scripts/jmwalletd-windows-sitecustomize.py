@@ -68,3 +68,38 @@ if not hasattr(os, "fchmod"):
             return
 
     os.fchmod = _fchmod  # type: ignore[attr-defined, method-assign]
+
+def _install_proactor_10054_filter() -> None:
+    """Suppress harmless Windows ProactorEventLoop ConnectionResetError [WinError 10054]
+    tracebacks emitted during _ProactorBasePipeTransport._call_connection_lost when
+    a local HTTP or Tor peer closes a socket before teardown finishes.
+
+    All other exceptions are forwarded unchanged so real errors are never hidden.
+    """
+    try:
+        import asyncio.proactor_events as _pe
+
+        transport_cls = getattr(_pe, "_ProactorBasePipeTransport", None)
+        orig = getattr(transport_cls, "_call_connection_lost", None)
+        if transport_cls is None or orig is None or getattr(orig, "_velum_10054_wrapped", False):
+            return
+
+        def _quiet_call_connection_lost(self, exc):  # type: ignore[no-untyped-def]
+            try:
+                return orig(self, exc)
+            except ConnectionResetError as err:
+                if getattr(err, "winerror", None) == 10054:
+                    return None
+                raise
+            except OSError as err:
+                if getattr(err, "winerror", None) == 10054:
+                    return None
+                raise
+
+        _quiet_call_connection_lost._velum_10054_wrapped = True  # type: ignore[attr-defined]
+        transport_cls._call_connection_lost = _quiet_call_connection_lost  # type: ignore[method-assign]
+    except Exception:
+        return
+
+
+_install_proactor_10054_filter()

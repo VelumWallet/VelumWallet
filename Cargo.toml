@@ -7,7 +7,7 @@ members = [
 default-members = ["crates/wallet-core"]
 
 [workspace.package]
-version = "0.5.6"
+version = "0.5.7"
 edition = "2021"
 # Minimum supported rustc for the dependency tree. Release builds use
 # the exact toolchain pinned in rust-toolchain.toml, never floating
